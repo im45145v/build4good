@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { LayoutDashboard, Plus, Search, Settings, ShieldCheck, Sparkles, User } from 'lucide-react';
-import { Logo } from '@/components/logo';
+import { BrandLockup } from '@/components/logo';
 import { buttonVariants } from '@/components/ui/button';
 import ThemeToggle from '@/components/theme-toggle';
 import SignOutButton from '@/components/sign-out-button';
@@ -21,7 +21,7 @@ export type NavUser = {
 };
 
 const item =
-  'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring';
+  'flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring';
 
 type NavProfile = {
   handle: string | null;
@@ -65,11 +65,10 @@ export default async function Nav({ user }: { user?: NavUser | null }) {
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-border/70 bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">
-          <Link href="/" className="group mr-1 flex shrink-0 items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-ring">
-            <Logo className="size-6 text-primary transition-transform group-hover:-rotate-6" />
-            <span className="font-heading text-lg font-semibold tracking-tight">build4good</span>
+      <header className="sticky top-0 z-50 border-b border-border bg-background/85 shadow-[0_1px_0_oklch(1_0_0/0.5)_inset] backdrop-blur-xl dark:shadow-none">
+        <div className="container-content flex h-16 items-center gap-3">
+          <Link href="/" aria-label="build4good home" className="group mr-2 flex shrink-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-ring">
+            <BrandLockup className="[&_svg]:transition-transform [&_svg]:duration-300 group-hover:[&_svg]:rotate-[-8deg] group-hover:[&_svg]:scale-105" markClassName="size-8" />
           </Link>
 
           <nav aria-label="Primary" className="hidden md:block">
@@ -79,7 +78,7 @@ export default async function Nav({ user }: { user?: NavUser | null }) {
           <form action="/search" method="get" role="search" className="ml-auto hidden max-w-xs flex-1 lg:block">
             <label htmlFor="nav-search" className="sr-only">Search ideas, needs and people</label>
             <div className="relative">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
               <input
                 id="nav-search"
                 name="q"
@@ -87,16 +86,16 @@ export default async function Nav({ user }: { user?: NavUser | null }) {
                 placeholder="Search"
                 maxLength={100}
                 autoComplete="off"
-                className="h-8 w-full rounded-lg border border-input bg-transparent pl-8 pr-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="h-9 w-full rounded-md border border-input bg-card pl-8 pr-2 text-sm shadow-[inset_0_1px_2px_oklch(0.3_0.04_60/0.06)] outline-none placeholder:text-ink-3 hover:border-ring/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35"
               />
             </div>
           </form>
 
           <div className="ml-auto flex items-center gap-2 lg:ml-0">
-            <Link href="/search" aria-label="Search" className="inline-flex size-8 items-center justify-center rounded-lg border border-border/70 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring lg:hidden">
+            <Link href="/search" aria-label="Search" className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-ink-2 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring lg:hidden">
               <Search aria-hidden="true" className="size-4" />
             </Link>
-            <Link href="/projects/new" className={cn(buttonVariants({ size: 'sm' }), 'hidden gap-1 sm:inline-flex')}>
+            <Link href="/projects/new" className={cn(buttonVariants({ size: 'sm' }), 'hidden sm:inline-flex')}>
               <Plus aria-hidden="true" className="size-3.5" />
               Post an idea
             </Link>

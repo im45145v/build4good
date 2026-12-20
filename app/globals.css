@@ -4,7 +4,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ===========================================================================
+   build4good design system: "The Workshop Table"
+   Warm paper, ink, a blueprint-indigo accent and a marigold marker. The 16
+   discipline lenses are the brand colours (see the lens block further down).
+   Docs: docs/design/UI_SYSTEM.md  |  Live guide: /design
+   =========================================================================== */
+
 @theme inline {
+  /* shadcn-compatible semantic colours (existing components keep working) */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -23,9 +31,37 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
+
+  /* new: layered surfaces, ink scale, marker, semantic states */
+  --color-paper: var(--background);
+  --color-surface: var(--card);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-hairline: var(--hairline);
+  --color-ink: var(--foreground);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-marker: var(--marker);
+  --color-marker-foreground: var(--marker-foreground);
+  --color-marker-soft: var(--marker-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--destructive);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--primary);
+  --color-info-soft: var(--primary-soft);
+
+  /* type */
+  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, "Times New Roman", serif;
+  --font-heading: var(--font-display);
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* radii: sm = inputs/chips, md = buttons/small cards, lg = cards/panels (xl+ kept for legacy) */
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -33,79 +69,419 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* warm layered shadows replace Tailwind's grey ones everywhere */
+  --shadow-2xs: 0 1px 0 oklch(0.3 0.04 60 / 0.05);
+  --shadow-xs: 0 1px 1px oklch(0.3 0.04 60 / 0.06), 0 1px 2px oklch(0.3 0.04 60 / 0.05);
+  --shadow-sm: 0 1px 2px oklch(0.3 0.04 60 / 0.07), 0 3px 8px -2px oklch(0.3 0.04 60 / 0.08);
+  --shadow-md: 0 2px 4px oklch(0.3 0.04 60 / 0.06), 0 8px 20px -4px oklch(0.3 0.04 60 / 0.12);
+  --shadow-lg: 0 4px 8px oklch(0.3 0.04 60 / 0.06), 0 16px 36px -8px oklch(0.3 0.04 60 / 0.18);
+  --shadow-xl: 0 8px 16px oklch(0.3 0.04 60 / 0.08), 0 28px 56px -12px oklch(0.3 0.04 60 / 0.24);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-reveal: reveal-up 520ms var(--ease-out-soft) both;
 }
 
 :root {
-  --background: oklch(0.985 0.006 85);
-  --foreground: oklch(0.205 0.015 60);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.205 0.015 60);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.205 0.015 60);
-  --primary: oklch(0.62 0.13 55);
-  --primary-foreground: oklch(0.99 0.005 85);
-  --secondary: oklch(0.95 0.012 85);
-  --secondary-foreground: oklch(0.25 0.015 60);
-  --muted: oklch(0.95 0.012 85);
-  --muted-foreground: oklch(0.5 0.02 65);
-  --accent: oklch(0.93 0.02 80);
-  --accent-foreground: oklch(0.25 0.015 60);
-  --destructive: oklch(0.58 0.2 25);
-  --border: oklch(0.9 0.012 80);
-  --input: oklch(0.9 0.012 80);
-  --ring: oklch(0.62 0.13 55);
   --radius: 0.75rem;
+
+  /* surfaces: paper < card < raised, with sunken wells */
+  --background: oklch(0.962 0.017 84);
+  --card: oklch(0.99 0.007 88);
+  --raised: oklch(0.998 0.003 90);
+  --sunken: oklch(0.934 0.02 82);
+  --popover: oklch(0.995 0.004 90);
+  --hairline: oklch(0.87 0.022 78);
+  --border: oklch(0.885 0.02 80);
+  --input: oklch(0.82 0.025 78);
+
+  /* ink scale (all >= 4.5:1 on paper and card) */
+  --foreground: oklch(0.235 0.03 60);
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --ink-2: oklch(0.42 0.03 62);
+  --ink-3: oklch(0.5 0.03 64);
+  --muted-foreground: oklch(0.47 0.03 64);
+
+  /* blueprint indigo = the one confident accent */
+  --primary: oklch(0.42 0.14 268);
+  --primary-foreground: oklch(0.985 0.01 90);
+  --primary-soft: oklch(0.935 0.03 268);
+  --primary-soft-foreground: oklch(0.36 0.14 268);
+  --ring: oklch(0.55 0.17 268);
+
+  /* marigold marker: highlights, featured edges, the sticky-note yellow */
+  --marker: oklch(0.85 0.155 86);
+  --marker-foreground: oklch(0.28 0.05 70);
+  --marker-soft: oklch(0.945 0.06 90);
+
+  --secondary: oklch(0.94 0.02 82);
+  --secondary-foreground: oklch(0.28 0.03 60);
+  --muted: oklch(0.94 0.018 82);
+  --accent: oklch(0.925 0.03 82);
+  --accent-foreground: oklch(0.28 0.03 60);
+
+  /* semantic states: text/solid colour + soft background pair */
+  --success: oklch(0.45 0.11 155);
+  --success-soft: oklch(0.95 0.035 155);
+  --warning: oklch(0.47 0.1 65);
+  --warning-soft: oklch(0.945 0.07 85);
+  --destructive: oklch(0.5 0.19 27);
+  --danger-soft: oklch(0.95 0.035 25);
+
+  /* background motifs */
+  --dot: oklch(0.3 0.04 60 / 0.16);
+  --grid-line: oklch(0.42 0.14 268 / 0.07);
+  --grain-opacity: 0.5;
 }
 
 .dark {
-  --background: oklch(0.16 0.012 70);
-  --foreground: oklch(0.95 0.01 85);
-  --card: oklch(0.195 0.014 70);
-  --card-foreground: oklch(0.95 0.01 85);
-  --popover: oklch(0.18 0.013 70);
-  --popover-foreground: oklch(0.95 0.01 85);
-  --primary: oklch(0.79 0.13 72);
-  --primary-foreground: oklch(0.185 0.02 65);
-  --secondary: oklch(0.25 0.016 70);
-  --secondary-foreground: oklch(0.95 0.01 85);
-  --muted: oklch(0.24 0.014 70);
-  --muted-foreground: oklch(0.7 0.02 80);
-  --accent: oklch(0.28 0.025 75);
-  --accent-foreground: oklch(0.95 0.01 85);
-  --destructive: oklch(0.62 0.17 25);
-  --border: oklch(0.32 0.018 70);
-  --input: oklch(0.32 0.018 70);
-  --ring: oklch(0.79 0.13 72);
+  --background: oklch(0.19 0.02 58);
+  --card: oklch(0.228 0.022 58);
+  --raised: oklch(0.265 0.024 58);
+  --sunken: oklch(0.16 0.018 58);
+  --popover: oklch(0.25 0.023 58);
+  --hairline: oklch(0.34 0.025 60);
+  --border: oklch(0.31 0.024 60);
+  --input: oklch(0.38 0.026 60);
+
+  --foreground: oklch(0.95 0.015 85);
+  --ink-2: oklch(0.8 0.02 82);
+  --ink-3: oklch(0.72 0.022 80);
+  --muted-foreground: oklch(0.74 0.022 80);
+
+  --primary: oklch(0.8 0.1 268);
+  --primary-foreground: oklch(0.2 0.04 268);
+  --primary-soft: oklch(0.31 0.06 268);
+  --primary-soft-foreground: oklch(0.88 0.07 268);
+  --ring: oklch(0.78 0.12 268);
+
+  --marker: oklch(0.84 0.15 88);
+  --marker-foreground: oklch(0.24 0.04 70);
+  --marker-soft: oklch(0.32 0.06 85);
+
+  --secondary: oklch(0.27 0.022 60);
+  --secondary-foreground: oklch(0.95 0.015 85);
+  --muted: oklch(0.265 0.02 60);
+  --accent: oklch(0.3 0.03 70);
+  --accent-foreground: oklch(0.95 0.015 85);
+
+  --success: oklch(0.8 0.13 155);
+  --success-soft: oklch(0.29 0.06 155);
+  --warning: oklch(0.82 0.13 85);
+  --warning-soft: oklch(0.31 0.06 80);
+  --destructive: oklch(0.74 0.15 27);
+  --danger-soft: oklch(0.3 0.07 25);
+
+  --dot: oklch(0.95 0.02 85 / 0.13);
+  --grid-line: oklch(0.8 0.1 268 / 0.09);
+  --grain-opacity: 0.35;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01", "cv11";
+    font-size: 1rem;
+    line-height: 1.6;
+    position: relative;
+  }
+  /* Paper grain: tiny SVG noise, fixed, never intercepts the pointer. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: var(--grain-opacity);
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .18  0 0 0 .11 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  .dark body::before {
+    mix-blend-mode: screen;
+  }
+  body > * {
+    position: relative;
+    z-index: 1;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    font-variation-settings: "SOFT" 60, "WONK" 0;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  p, li {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--marker);
+    color: var(--marker-foreground);
   }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .tnum, [data-num] {
+    font-variant-numeric: tabular-nums lining-nums;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+/* ---------------------------------------------------------------------------
+   Type scale. Fluid clamp() sizes; headings use Fraunces, text uses Hanken.
+   Use the class (t-h1...) or the equivalent Tailwind sizes on any element.
+   --------------------------------------------------------------------------- */
+@utility t-display {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 1.6rem + 3.6vw, 4.5rem);
+  line-height: 1.02;
+  letter-spacing: -0.016em;
+  font-weight: 540;
+  font-variation-settings: "SOFT" 80, "WONK" 1, "opsz" 72;
+  text-wrap: balance;
+}
+@utility t-h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
+  line-height: 1.08;
+  letter-spacing: -0.014em;
+  font-weight: 560;
+  font-variation-settings: "SOFT" 60, "opsz" 72;
+}
+@utility t-h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: -0.018em;
+  font-weight: 560;
+  font-variation-settings: "SOFT" 50, "opsz" 48;
+}
+@utility t-h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 1.1rem + 0.5vw, 1.45rem);
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  font-weight: 580;
+  font-variation-settings: "SOFT" 40, "opsz" 30;
+}
+@utility t-h4 {
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+@utility t-lead {
+  font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+  line-height: 1.55;
+  color: var(--ink-2);
+  max-width: 62ch;
+}
+@utility t-body {
+  font-size: 1rem;
+  line-height: 1.65;
+}
+@utility t-small {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+@utility t-caption {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+/* Eyebrow: sentence case, accent colour, a small marker dot. No shouting caps. */
+@utility t-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--primary);
+}
+@utility t-num {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum", "lnum";
+  letter-spacing: -0.01em;
+}
+
+/* ---------------------------------------------------------------------------
+   Layout: container widths, page shell, grids, sticky rail.
+   reading 68ch | content 1120px | wide 1280px
+   --------------------------------------------------------------------------- */
+@utility container-reading {
+  width: 100%;
+  max-width: 68ch;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+@utility container-content {
+  width: 100%;
+  max-width: calc(1120px + 3rem);
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @media (min-width: 640px) { padding-inline: 1.5rem; }
+}
+@utility container-wide {
+  width: 100%;
+  max-width: calc(1280px + 3rem);
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @media (min-width: 640px) { padding-inline: 1.5rem; }
+}
+/* Vertical rhythm for a page body (use on <main>-level wrappers). */
+@utility page-shell {
+  padding-block: clamp(1.5rem, 1rem + 2vw, 3rem) clamp(3rem, 2rem + 4vw, 6rem);
+}
+/* Responsive card grid: as many 280px+ columns as fit. */
+@utility grid-cards {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+}
+/* Main column + sticky rail (rail 20rem from lg). Put the rail in a .rail-sticky child. */
+@utility layout-rail {
+  display: grid;
+  gap: 2rem;
+  @media (min-width: 1024px) { grid-template-columns: minmax(0, 1fr) 20rem; gap: 2.5rem; }
+}
+@utility rail-sticky {
+  @media (min-width: 1024px) { position: sticky; top: 5rem; align-self: start; }
+}
+
+/* ---------------------------------------------------------------------------
+   Surfaces and background motifs
+   --------------------------------------------------------------------------- */
+@utility bg-dots {
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+@utility bg-blueprint {
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: -1px -1px;
+}
+/* Faded edge for motifs so they never end in a hard line. */
+@utility mask-fade-b {
+  -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent);
+  mask-image: linear-gradient(to bottom, #000 40%, transparent);
+}
+@utility mask-fade-radial {
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 72%);
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 72%);
+}
+/* Highlighter-marker underline for key phrases. */
+@utility marker-underline {
+  background-image: linear-gradient(transparent 62%, color-mix(in oklab, var(--marker) 70%, transparent) 62% 92%, transparent 92%);
+  padding-inline: 0.1em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* Tactile "pressed key" bottom edge for primary actions. */
+@utility edge-key {
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.22),
+    0 1px 0 oklch(0.2 0.05 268 / 0.55),
+    0 2px 6px -1px oklch(0.2 0.05 268 / 0.35);
+}
+/* Hairline paper card: inner highlight + warm shadow. */
+@utility paper {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.55), var(--shadow-xs);
+}
+.dark .paper {
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.04), var(--shadow-xs);
+}
+
+/* ---------------------------------------------------------------------------
+   Motion: CSS only, gated by prefers-reduced-motion at the bottom of the file.
+   .reveal (+ style={{'--i': n}}) staggers; .stagger auto-staggers direct children;
+   .lift is the hover-raise for interactive cards.
+   --------------------------------------------------------------------------- */
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ring-draw {
+  from { stroke-dashoffset: var(--len, 100); }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes shimmer {
+  to { background-position: -200% 0; }
+}
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@utility reveal {
+  animation: reveal-up 560ms var(--ease-out-soft) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@utility stagger {
+  & > * {
+    animation: reveal-up 560ms var(--ease-out-soft) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
   }
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+  & > *:nth-child(1) { --i: 0; }
+  & > *:nth-child(2) { --i: 1; }
+  & > *:nth-child(3) { --i: 2; }
+  & > *:nth-child(4) { --i: 3; }
+  & > *:nth-child(5) { --i: 4; }
+  & > *:nth-child(6) { --i: 5; }
+  & > *:nth-child(n + 7) { --i: 6; }
+}
+@utility lift {
+  transition: transform 220ms var(--ease-out-soft), box-shadow 220ms var(--ease-out-soft), border-color 160ms;
+  &:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--input); }
+  &:active { transform: translateY(0); box-shadow: var(--shadow-xs); }
+}
+@utility skeleton {
+  background: linear-gradient(100deg, var(--muted) 30%, color-mix(in oklab, var(--muted) 60%, var(--card)) 50%, var(--muted) 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  border-radius: var(--radius-md);
+}
+
+/* Prose: typography for markdown-lite output (<div class="prose-b4g">). */
+@utility prose-b4g {
+  max-width: 68ch;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  color: var(--foreground);
+  & > * + * { margin-top: 1em; }
+  & > :first-child { margin-top: 0; }
+  & h1, & h2, & h3, & h4 { margin-top: 1.6em; line-height: 1.2; font-weight: 580; }
+  & h1 { font-size: 1.9rem; } & h2 { font-size: 1.5rem; } & h3 { font-size: 1.25rem; }
+  & h4 { font-family: var(--font-sans); font-size: 1.05rem; font-weight: 650; }
+  & a { color: var(--primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  & a:hover { text-decoration-thickness: 2px; }
+  & ul { list-style: disc; padding-left: 1.4em; } & ol { list-style: decimal; padding-left: 1.4em; }
+  & li + li { margin-top: 0.35em; }
+  & li::marker { color: var(--ink-3); }
+  & blockquote { border-left: 3px solid var(--marker); padding: 0.1em 0 0.1em 1em; color: var(--ink-2); font-family: var(--font-display); font-size: 1.12em; }
+  & code { font-family: var(--font-mono); font-size: 0.88em; background: var(--sunken); border: 1px solid var(--border); border-radius: 6px; padding: 0.1em 0.35em; }
+  & pre { background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1em; overflow-x: auto; }
+  & pre code { background: none; border: 0; padding: 0; }
+  & hr { border: 0; border-top: 1px dashed var(--input); margin-block: 2em; }
+  & img { border-radius: var(--radius-md); }
 }
 
 /* ---------------------------------------------------------------------------
@@ -269,7 +645,15 @@
   white-space: nowrap;
 }
 
-/* Gentle entrance for home sections; removed entirely under reduced motion. */
+
+/* Lens-tinted surfaces: set data-lens on any ancestor, then use these. */
+.lens-tint { background: var(--lens-bg, var(--muted)); color: var(--lens-fg, var(--foreground)); }
+.lens-edge { border-left: 3px solid var(--lens-fg, var(--border)); }
+/* Saturated lens colour for rings/dots/glyphs (not for text): derived from --lens-h */
+.lens-solid { background: hsl(var(--lens-h, 220) 62% 52%); }
+.dark .lens-solid { background: hsl(var(--lens-h, 220) 62% 62%); }
+
+/* Gentle entrance kept for home sections */
 @keyframes rise-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
@@ -277,8 +661,26 @@
 .rise-in {
   animation: rise-in 240ms ease-out both;
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .rise-in {
-    animation: none;
+  html {
+    scroll-behavior: auto;
   }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  .lift:hover { transform: none; }
+  .skeleton { animation: none; }
+  .rise-in { animation: none; }
 }
+
+/* SVG helpers for lens motifs (set style={{'--lens-h': hue}} on the element) */
+.lens-stroke { stroke: hsl(var(--lens-h, 220) 62% 52%); }
+.dark .lens-stroke { stroke: hsl(var(--lens-h, 220) 62% 64%); }
+.lens-fill { fill: hsl(var(--lens-h, 220) 62% 52%); }
+.dark .lens-fill { fill: hsl(var(--lens-h, 220) 62% 64%); }

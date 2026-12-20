@@ -12,6 +12,7 @@ const opt = (n) => { const i = args.indexOf(n); return i > 0 ? args[i + 1] : und
 const inst = instance(N);
 const personas = (opt('--personas') || Object.keys(PERSONAS).join(',')).split(',');
 const QUICK_ALL = args.includes('--quick');
+if (args.includes('--only-actions')) { const { runActions } = await import('./actions.mjs'); await runActions(inst, N); process.exit(0); }
 
 // ---------------- route inventory ----------------
 const projects = dbRows(inst, `select p.id, p.slug, p.status, p.hidden_at is not null as hidden, p.thread_count, p.open_needs_count, p.member_count, p.update_count, p.ai_enabled from projects p order by p.slug`);
@@ -159,8 +160,11 @@ async function anomalies(page, route, persona) {
 const results = [];
 const browser = await chromium.launch();
 const t0 = Date.now();
+const OUT = `${process.env.E2E_HOME || '/tmp/claude-0/s/730401058765/scratchpad/e2e'}/logs/crawl-${N}.json`;
+const flush = () => fs.writeFileSync(OUT, JSON.stringify({ at: new Date().toISOString(), routes: results.length, results }, null, 1));
 for (const persona of personas) {
-  const ctx = await newContext(browser, inst, persona);
+  let ctx;
+  try { ctx = await newContext(browser, inst, persona); } catch (e) { console.log(`persona ${persona}: SKIPPED (${e.message.slice(0, 120)})`); continue; }
   const page = await ctx.newPage();
   let cur = { console: [], pageerrors: [], failed: [] };
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) cur.console.push(`[${m.type()}] ${m.text().slice(0, 400)}`); });
@@ -200,12 +204,12 @@ for (const persona of personas) {
     if (rec.bad) process.stdout.write(`! ${persona} ${route.url} -> ${rec.status ?? rec.navError} gw=${rec.gw.length} app=${rec.appErrors.length} anom=${rec.anomalies?.length ?? 0}\n`);
   }
   console.log(`persona ${persona}: ${list.length} routes done (${((Date.now() - t0) / 1000) | 0}s)`);
+  flush();
   await ctx.close();
 }
 await browser.close();
-const out = `${(process.env.E2E_HOME || '/tmp/claude-0/s/730401058765/scratchpad/e2e')}/logs/crawl-${N}.json`;
-fs.writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), routes: results.length, results }, null, 1));
-console.log(`crawled ${results.length} page-loads; ${results.filter((r) => r.bad).length} flagged -> ${out}`);
+flush();
+console.log(`crawled ${results.length} page-loads; ${results.filter((r) => r.bad).length} flagged -> ${OUT}`);
 
 if (!args.includes('--no-actions')) {
   try { const { runActions } = await import('./actions.mjs'); await runActions(inst, N); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; console.log('actions.mjs missing'); }

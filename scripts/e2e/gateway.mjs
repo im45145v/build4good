@@ -161,7 +161,7 @@ function proxy(req, res, url) {
       res.writeHead(pr.statusCode, h);
       pr.pipe(res);
       pr.on('end', () => {
-        if (pr.statusCode >= 300) {
+        if (pr.statusCode >= 300 && !req.headers['x-e2e-probe']) {
           let who = {};
           try { const c = verify(bearer(req)); who = { role: c.role, sub: c.sub }; } catch (e) { who = { jwt: 'invalid:' + e.message }; }
           let body = Buffer.concat(out).toString();
