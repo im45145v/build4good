@@ -19,19 +19,31 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: {
-    default: "build4good",
+    default: "build4good: a workshop for ideas that help people",
     template: "%s",
   },
-  description: "Where good ideas grow into software anyone can continue.",
+  description:
+    "Post an idea and let lawyers, architects, designers, clinicians and coders weigh in. A team forms, they build it, and it ships.",
+  applicationName: "build4good",
+  keywords: ["social impact", "open source", "volunteering", "community", "ideas", "civic tech"],
   alternates: {
-    types: { "application/rss+xml": "/feed.xml" },
+    types: {
+      "application/rss+xml": [
+        { url: "/feed.xml", title: "build4good: latest ideas" },
+        { url: "/feed.xml?type=threads", title: "build4good: latest threads" },
+      ],
+    },
   },
-  openGraph: { siteName: "build4good", type: "website" },
+  openGraph: { siteName: "build4good", type: "website", locale: "en_US" },
   twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
   colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf6ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#1b1712" },
+  ],
 };
 
 // Runs before paint so the saved/system theme is applied without a flash.

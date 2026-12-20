@@ -55,3 +55,27 @@ Custom domain: Workers & Pages > build4good > Settings > Domains & Routes > Add 
 
 ## 8. Why Supabase and not D1
 RLS policies, Auth (magic link, GitHub OAuth), triggers and RPCs live in Postgres; D1 (SQLite) would mean rewriting auth, RLS and the lifecycle triggers. We keep Supabase Postgres. If DB latency from Workers becomes an issue, Cloudflare Hyperdrive could pool connections later (mention only; not configured).
+
+## 9. Scheduled jobs (Cron Triggers)
+The community layer needs four maintenance jobs. They are service-role-only Postgres functions (granted to `service_role`, revoked from clients), called from a Cloudflare Cron Trigger through Supabase REST (`POST /rest/v1/rpc/<name>`).
+
+| Cron (UTC) | RPC | Purpose |
+|---|---|---|
+| `*/5 * * * *` | `refresh_hot_threads` | refresh the `hot_threads_mv` ranking |
+| `0 * * * *` | `recompute_all_trust_levels`, `expire_needs` | trust ladder; close needs past `expires_at` |
+| `15 3 * * *` | `prune_notifications` | delete read notifications older than 60 days |
+
+How it is wired:
+- `wrangler.jsonc` has `"main": "worker.ts"` (a custom entry) and `"triggers": { "crons": [...] }`.
+- `worker.ts` re-exports the generated OpenNext `fetch` handler (`.open-next/worker.js`) and adds `scheduled(controller, env, ctx)`, which branches on `controller.cron` using `lib/cron.ts` (pure, unit tested in `tests/home-cron.test.ts`). If you enable the OpenNext Durable Object queue / tag cache, also re-export `DOQueueHandler` and `DOShardedTagCache` from `worker.ts` (commented line included).
+- The schedules in `wrangler.jsonc` must match `CRON_JOBS` in `lib/cron.ts`; the test checks this.
+- Required: `SUPABASE_SERVICE_ROLE_KEY` as a Worker secret (`npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY`) and `NEXT_PUBLIC_SUPABASE_URL` in `vars`. Without the key the job logs `missing Supabase URL or service role key` and does nothing.
+- Failures are logged (`wrangler tail`, or Workers Logs since observability is on) and never throw, so one failing job does not block the others in the same run.
+
+Test locally:
+```bash
+npx opennextjs-cloudflare build
+npx wrangler dev --test-scheduled           # then: curl "http://localhost:8787/__scheduled?cron=*/5+*+*+*+*"
+npx wrangler deploy --dry-run               # verifies the custom entry still bundles
+```
+Free plan note: Cron Triggers are available on the free plan, but five-minute runs count towards the daily request budget; the paid plan is recommended anyway (see section 6).

@@ -1,8 +1,10 @@
 // Maps database errors to short, safe messages. Raw Postgres/PostgREST text is
 // never shown to users; unknown errors are logged for the operator only.
-// SQLSTATEs RL001/NF001/ST001/CP001/CP002 are raised by migration 0004.
+// SQLSTATEs RL001/NF001/ST001/CP001/CP002 are raised by migration 0004;
+// SP001/SP002 (spam heuristics) and TL001 (thread locked) by 0006.
 
-export const RATE_LIMITED_MESSAGE = 'Slow down — try again later.';
+export const RATE_LIMITED_MESSAGE =
+  'You are posting fast. Take a breath and try again in a minute.';
 
 type DbError = {
   code?: string;
@@ -26,13 +28,25 @@ export function friendlyError(
     case '23514':
       return 'Some of that input is too long, too short, or not allowed. Please check it and try again.';
     case '42501':
-      return 'You do not have permission to do that.';
+      return 'You do not have permission to do that. If you think this is a mistake, try signing in again.';
     case 'NF001':
-      return 'That no longer exists.';
+      return 'That no longer exists. It may have been removed.';
     case 'ST001':
       return 'That status change is not allowed.';
+    case 'CP001':
+      return 'That project cannot be continued right now.';
     case 'CP002':
       return 'Only archived projects can be continued.';
+    case 'RL001':
+      return RATE_LIMITED_MESSAGE;
+    case 'SP001':
+      return 'That has too many links. Remove a few and try again.';
+    case 'SP002':
+      return 'You already posted this. Edit your earlier post instead of repeating it.';
+    case 'TL001':
+      return 'This thread is locked, so new replies are paused.';
+    case '22023':
+      return 'That request is not allowed here. Check the details and try again.';
     default:
       console.error('[build4good] database error:', error.code, error.message);
       return fallback;

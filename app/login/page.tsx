@@ -37,9 +37,14 @@ async function siteUrl() {
   return `${proto}://${host}`;
 }
 
+// New members pass through /welcome/start, which sends them to the 3-question onboarding once (skippable).
+function afterSignIn(target: string) {
+  return `/welcome/start?next=${encodeURIComponent(target)}`;
+}
+
 async function handleGitHubLogin(formData: FormData) {
   'use server';
-  const next = safeNext(formData.get('next'));
+  const next = afterSignIn(safeNext(formData.get('next')));
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'github',
@@ -67,7 +72,7 @@ async function handleMagicLink(formData: FormData) {
   }
 
   try {
-    await sendMagicLink(guard.email, next);
+    await sendMagicLink(guard.email, afterSignIn(next));
   } catch (error) {
     // Uniform response: don't reveal whether the account exists.
     console.error('[build4good] magic link failed:', (error as Error).message);

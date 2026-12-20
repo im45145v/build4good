@@ -15,6 +15,8 @@ export type ProjectCardData = {
   featured: boolean;
   help_needed?: string[] | null;
   comments?: { count: number }[] | null;
+  thread_count?: number | null;
+  open_needs_count?: number | null;
   project_tags: { tags: ProjectTag | null }[];
 };
 
@@ -42,7 +44,8 @@ export default function ProjectCard({
   const reached = project.upvote_count >= REPO_UPVOTE_THRESHOLD;
   const statusLabel =
     STATUS_LABELS[project.status as ProjectStatus] ?? project.status;
-  const comments = project.comments?.[0]?.count ?? 0;
+  const threads = project.thread_count ?? project.comments?.[0]?.count ?? 0;
+  const openNeeds = project.open_needs_count ?? 0;
   const help = (project.help_needed ?? []).filter(Boolean).slice(0, 3);
 
   return (
@@ -121,9 +124,15 @@ export default function ProjectCard({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <MessageSquare aria-hidden="true" className="size-3.5" />
-            {comments}
-            <span className="sr-only"> comments</span>
+            {threads}
+            <span className="sr-only"> {threads === 1 ? 'thread' : 'threads'}</span>
           </span>
+          {openNeeds > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-primary">
+              <HandHelping aria-hidden="true" className="size-3.5" />
+              {openNeeds} open {openNeeds === 1 ? 'need' : 'needs'}
+            </span>
+          )}
           {project.status === 'idea' && (
             <span>
               {reached ? 'Ready for a repo' : `${progress}/${REPO_UPVOTE_THRESHOLD} to open a repo`}

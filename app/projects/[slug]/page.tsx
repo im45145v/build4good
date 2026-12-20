@@ -1,36 +1,23 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ExternalLink, HandHeart, MessageSquare } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import TagBadge from '@/components/tag-badge';
-import UpvoteButton from '@/components/upvote-button';
-import CommentList, { type CommentData } from '@/components/comment-list';
-import CommentForm from '@/components/comment-form';
-import FlagButton from '@/components/flag-button';
-import MarkdownLite from '@/components/project/markdown-lite';
 import { StatusBadge, StatusStepper } from '@/components/project/status';
-import ManagePanel from '@/components/project/manage-panel';
-import FactSheet from '@/components/project/fact-sheet';
-import Team, {
-  type TeamMember,
-  type TeamRole,
-} from '@/components/project/team';
-import ActivityTimeline from '@/components/project/activity-timeline';
-import type { ActivityEntry } from '@/components/project/activity-describe';
-import WebhookSettings from '@/components/project/webhook-settings';
 import ContinueBanner from '@/components/project/continue-banner';
-import ShareButton from '@/components/project/share-button';
+import type { TeamMember, TeamRole } from '@/components/project/team';
+import type { ActivityEntry } from '@/components/project/activity-describe';
+import ProjectTabs, { TAB_IDS, type TabId } from '@/components/forum/project-tabs';
+import DiscussionTab from '@/components/forum/discussion-tab';
+import AboutTab from '@/components/forum/about-tab';
+import { AtAGlance, MobileActionBar, ProjectRail } from '@/components/forum/project-rail';
+import type { OpenNeed } from '@/components/forum/needs-rail';
+import { NeedsTab, TeamTab, BuildTab, UpdatesTab } from '@/components/build/tabs';
+import { AiTab } from '@/components/ai/ai-tab';
+import { getDisciplineMaps } from '@/lib/forum/data';
+import { computeCoverage } from '@/lib/forum/lens';
 
 type Params = Promise<{ slug: string }>;
-type SearchParams = Promise<{ comment_error?: string }>;
-
-const COMMENT_ERRORS: Record<string, string> = {
-  empty: 'Write something before posting.',
-  too_long: 'That comment is too long (5000 characters max).',
-  rate_limited: 'Slow down — try again later.',
-  failed: 'Could not post your comment. Please try again.',
-};
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 type ProjectTagRow = { tags: { slug: string; label: string } | null };
 
@@ -47,6 +34,7 @@ type ProjectDetail = {
   existing_repo_url: string | null;
   discord_channel_request: string | null;
   upvote_count: number;
+  thread_count: number | null;
   created_at: string;
   proposer: TeamMember | null;
   project_tags: ProjectTagRow[] | null;
@@ -92,99 +80,135 @@ export default async function ProjectPage({
   params: Params;
   searchParams: SearchParams;
 }) {
-  const { comment_error: commentErrorKey } = await searchParams;
-  const commentError = commentErrorKey
-    ? COMMENT_ERRORS[commentErrorKey]
-    : undefined;
   const { slug } = await params;
+  const sp = await searchParams;
+  const tabParam = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
+  const tab: TabId = (TAB_IDS as readonly string[]).includes(tabParam ?? '')
+    ? (tabParam as TabId)
+    : 'discussion';
+
   const supabase = await createClient();
 
   const { data: projectData } = await supabase
     .from('projects')
     .select(
-      'id, slug, title, summary, body, status, help_needed, features, tech_stack, existing_repo_url, discord_channel_request, upvote_count, created_at, proposer:users!projects_proposer_id_fkey(id, name, github_username, avatar_url), project_tags(tags(slug, label))'
+      'id, slug, title, summary, body, status, help_needed, features, tech_stack, existing_repo_url, discord_channel_request, upvote_count, thread_count, created_at, proposer:users!projects_proposer_id_fkey(id, name, github_username, avatar_url), project_tags(tags(slug, label))'
     )
     .eq('slug', slug)
     .maybeSingle();
 
   const project = projectData as unknown as ProjectDetail | null;
-
   if (!project) notFound();
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Comments: try with hidden_at (moderation column may not be migrated yet).
-  const commentSelect = (hidden: boolean) =>
-    supabase
-      .from('comments')
-      .select(
-        `id, body, is_suggestion, created_at, ${hidden ? 'hidden_at, ' : ''}author:users(name, github_username)`
-      )
-      .eq('project_id', project.id)
-      .order('created_at', { ascending: false });
+  const needsAbout = tab === 'about';
 
   const [
     upvoteRes,
+    followRes,
     canManageRes,
     canEditRes,
-    commentsRes,
+    lensRows,
+    needsRes,
+    needsCount,
+    teamCount,
+    updatesCount,
+    maps,
     rolesRes,
     activityRes,
   ] = await Promise.all([
     user
-      ? supabase
-          .from('upvotes')
-          .select('project_id')
-          .eq('project_id', project.id)
-          .eq('user_id', user.id)
-          .maybeSingle()
+      ? supabase.from('upvotes').select('project_id').eq('project_id', project.id).eq('user_id', user.id).maybeSingle()
       : Promise.resolve({ data: null }),
     user
-      ? supabase.rpc('can_manage_project', { p_project_id: project.id })
-      : Promise.resolve({ data: false }),
-    user
+      ? supabase.from('project_follows').select('project_id').eq('project_id', project.id).eq('user_id', user.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    user ? supabase.rpc('can_manage_project', { p_project_id: project.id }) : Promise.resolve({ data: false }),
+    user && needsAbout
       ? supabase.rpc('can_edit_factsheet', { p_project_id: project.id })
       : Promise.resolve({ data: false }),
-    commentSelect(true),
+    // Lens coverage: every visible post that declared a lens.
     supabase
-      .from('project_roles')
-      .select(
-        'role, user:users!project_roles_user_id_fkey(id, name, github_username, avatar_url)'
-      )
+      .from('posts')
+      .select('lens_discipline_id')
       .eq('project_id', project.id)
-      .order('granted_at'),
+      .not('lens_discipline_id', 'is', null)
+      .is('hidden_at', null)
+      .is('deleted_at', null)
+      .limit(2000),
     supabase
-      .from('activity_log')
-      .select(
-        'id, action, meta, created_at, actor:users!activity_log_actor_id_fkey(name, github_username)'
-      )
+      .from('project_needs')
+      .select('id, title, discipline_id')
       .eq('project_id', project.id)
+      .eq('status', 'open')
+      .is('hidden_at', null)
       .order('created_at', { ascending: false })
-      .limit(30),
+      .limit(4),
+    supabase
+      .from('project_needs')
+      .select('id', { count: 'exact', head: true })
+      .eq('project_id', project.id)
+      .eq('status', 'open')
+      .is('hidden_at', null),
+    supabase
+      .from('team_members')
+      .select('user_id', { count: 'exact', head: true })
+      .eq('project_id', project.id)
+      .is('left_at', null),
+    supabase
+      .from('project_updates')
+      .select('id', { count: 'exact', head: true })
+      .eq('project_id', project.id)
+      .is('hidden_at', null),
+    getDisciplineMaps(),
+    needsAbout
+      ? supabase
+          .from('project_roles')
+          .select('role, user:users!project_roles_user_id_fkey(id, name, github_username, avatar_url)')
+          .eq('project_id', project.id)
+          .order('granted_at')
+      : Promise.resolve({ data: [] }),
+    needsAbout
+      ? supabase
+          .from('activity_log')
+          .select('id, action, meta, created_at, actor:users!activity_log_actor_id_fkey(name, github_username)')
+          .eq('project_id', project.id)
+          .order('created_at', { ascending: false })
+          .limit(30)
+      : Promise.resolve({ data: [] }),
   ]);
 
-  let commentRows: unknown = commentsRes.data;
-  if (commentsRes.error) {
-    const fallback = await commentSelect(false);
-    commentRows = fallback.data;
-  }
-
-  const upvoted = Boolean(upvoteRes.data);
   const canManage = canManageRes.data === true;
   const canEdit = canEditRes.data === true;
-  const comments = (commentRows ?? []) as unknown as CommentData[];
+  const upvoted = Boolean(upvoteRes.data);
+  const following = Boolean(followRes.data);
+
+  const lensSlugs = ((lensRows.data ?? []) as { lens_discipline_id: number }[]).map((r) =>
+    maps.idToSlug.get(r.lens_discipline_id)
+  );
+  const coverage = computeCoverage(lensSlugs);
+  const needs: OpenNeed[] = ((needsRes.data ?? []) as { id: string; title: string; discipline_id: number }[]).map(
+    (n) => ({ id: n.id, title: n.title, lens: maps.idToSlug.get(n.discipline_id) ?? null })
+  );
+
+  const counts: Partial<Record<TabId, number>> = {
+    discussion: project.thread_count ?? 0,
+    needs: needsCount.count ?? 0,
+    team: teamCount.count ?? 0,
+    updates: updatesCount.count ?? 0,
+  };
+
   const roles = (rolesRes.data ?? []) as unknown as TeamRole[];
   const activity = (activityRes.data ?? []) as unknown as ActivityEntry[];
-
   const userNames: Record<string, string> = {};
   for (const r of roles) {
     if (r.user) userNames[r.user.id] = r.user.name ?? r.user.github_username ?? 'someone';
   }
   if (project.proposer)
-    userNames[project.proposer.id] =
-      project.proposer.name ?? project.proposer.github_username ?? 'someone';
+    userNames[project.proposer.id] = project.proposer.name ?? project.proposer.github_username ?? 'someone';
 
   const tags = (project.project_tags ?? [])
     .map((row) => row.tags)
@@ -192,156 +216,88 @@ export default async function ProjectPage({
 
   const nextPath = `/projects/${project.slug}`;
   const archived = project.status === 'archived';
-  const helpNeeded = project.help_needed ?? [];
+  const tabProps = {
+    project: { id: project.id, slug: project.slug, title: project.title, status: project.status },
+    userId: user?.id ?? null,
+    canManage,
+  };
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-12">
-      {archived && (
-        <ContinueBanner
-          projectId={project.id}
-          signedIn={Boolean(user)}
-          nextPath={nextPath}
-        />
-      )}
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <StatusBadge status={project.status} />
-            {tags.map((tag) => (
-              <TagBadge key={tag.slug} slug={tag.slug} label={tag.label} />
-            ))}
+    <main className="mx-auto max-w-6xl px-4 py-8 pb-28 sm:px-6 sm:py-12 lg:pb-12">
+      {archived && <ContinueBanner projectId={project.id} signedIn={Boolean(user)} nextPath={nextPath} />}
+
+      <header>
+        <div className="flex flex-wrap items-center gap-3">
+          <StatusBadge status={project.status} />
+          {tags.map((t) => (
+            <TagBadge key={t.slug} slug={t.slug} label={t.label} />
+          ))}
+        </div>
+        <h1 className="mt-4 font-heading text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+          {project.title}
+        </h1>
+        <p className="mt-3 max-w-3xl text-lg leading-relaxed text-muted-foreground">{project.summary}</p>
+        <StatusStepper status={project.status} />
+      </header>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="min-w-0 space-y-4">
+          <AtAGlance slug={project.slug} coverage={coverage} needs={needs} signedIn={Boolean(user)} />
+          <ProjectTabs slug={project.slug} active={tab} counts={counts} />
+
+          <div
+            role="tabpanel"
+            id={`panel-${tab}`}
+            aria-labelledby={`tab-${tab}`}
+            tabIndex={-1}
+            className="pt-4 outline-none"
+          >
+            {tab === 'discussion' && (
+              <DiscussionTab
+                project={tabProps.project}
+                userId={tabProps.userId}
+                searchParams={sp}
+                presentLenses={coverage.present.map((p) => p.slug)}
+              />
+            )}
+            {tab === 'needs' && <NeedsTab {...tabProps} />}
+            {tab === 'team' && <TeamTab {...tabProps} />}
+            {tab === 'build' && <BuildTab {...tabProps} />}
+            {tab === 'updates' && <UpdatesTab {...tabProps} />}
+            {tab === 'ai' && <AiTab {...tabProps} />}
+            {tab === 'about' && (
+              <AboutTab
+                project={project}
+                roles={roles}
+                activity={activity}
+                userNames={userNames}
+                canManage={canManage}
+                canEdit={canEdit}
+              />
+            )}
           </div>
-
-          <h1 className="mt-4 font-heading text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-            {project.title}
-          </h1>
-
-          <p className="mt-3 text-lg leading-relaxed text-muted-foreground">
-            {project.summary}
-          </p>
-
-          <StatusStepper status={project.status} />
-
-          {project.body && (
-            <MarkdownLite
-              text={project.body}
-              className="mt-8 space-y-3 text-[15px] leading-relaxed text-foreground/90"
-            />
-          )}
-
-          <FactSheet
-            projectId={project.id}
-            features={project.features ?? []}
-            techStack={project.tech_stack ?? []}
-            canEdit={canEdit}
-          />
-
-          {canManage && <WebhookSettings projectId={project.id} />}
-
-          <section id="comments" className="mt-12 scroll-mt-24">
-            <h2 className="flex items-center gap-2 font-heading text-xl font-semibold">
-              <MessageSquare className="size-5 text-primary" />
-              Discussion
-              <span className="text-sm font-normal text-muted-foreground">
-                ({comments.length})
-              </span>
-            </h2>
-
-            <div className="mt-5">
-              {user ? (
-                <>
-                {commentError && (
-                  <p role="alert" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
-                    {commentError}
-                  </p>
-                )}
-                <CommentForm projectId={project.id} slug={project.slug} />
-                </>
-              ) : (
-                <p className="rounded-xl border border-border/70 bg-card/40 px-4 py-3 text-sm text-muted-foreground">
-                  <Link
-                    href={`/login?next=${encodeURIComponent(nextPath)}`}
-                    className="text-primary hover:underline"
-                  >
-                    Sign in
-                  </Link>{' '}
-                  to join the discussion.
-                </p>
-              )}
-            </div>
-
-            <div className="mt-8">
-              <CommentList comments={comments} />
-            </div>
-          </section>
-
-          <ActivityTimeline entries={activity} userNames={userNames} />
         </div>
 
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-          {canManage && (
-            <ManagePanel projectId={project.id} status={project.status} />
-          )}
-
-          <div className="rounded-2xl border border-border/70 bg-card/50 p-5">
-            <UpvoteButton
-              projectId={project.id}
-              initialCount={project.upvote_count}
-              initialUpvoted={upvoted}
-              nextPath={nextPath}
-            />
-
-            {helpNeeded.length > 0 && (
-              <div className="mt-6">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Help needed
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {helpNeeded.map((item) => (
-                    <span
-                      key={item}
-                      className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-secondary-foreground"
-                    >
-                      {item}
-                    </span>
-                  ))}
-                </div>
-                <a
-                  href="#comments"
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-primary/20"
-                >
-                  <HandHeart className="size-4" />
-                  Looking for contributors
-                </a>
-              </div>
-            )}
-
-            {project.existing_repo_url && (
-              <a
-                href={project.existing_repo_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-6 inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-              >
-                <ExternalLink className="size-4" />
-                Existing repository
-              </a>
-            )}
-
-            <Team
-              projectId={project.id}
-              proposer={project.proposer}
-              roles={roles}
-              canManage={canManage}
-            />
-
-            <div className="mt-4 flex items-center justify-between gap-2">
-              <ShareButton title={project.title} />
-              <FlagButton itemType="project" itemId={project.id} />
-            </div>
-          </div>
+        <aside aria-label="Idea summary" className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
+          <ProjectRail
+            project={project}
+            coverage={coverage}
+            needs={needs}
+            upvoted={upvoted}
+            following={following}
+            signedIn={Boolean(user)}
+            nextPath={nextPath}
+          />
         </aside>
       </div>
+
+      <MobileActionBar
+        project={project}
+        upvoted={upvoted}
+        following={following}
+        signedIn={Boolean(user)}
+        nextPath={nextPath}
+      />
     </main>
   );
 }

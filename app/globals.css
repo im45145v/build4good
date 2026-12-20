@@ -107,3 +107,178 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Lens badge tokens (generated from the hue in lib/disciplines.ts by
+   lib/home/lens-theme.ts; every pair is >= 4.5:1, verified by
+   tests/home-lens-theme.test.ts). Use <span class="lens-chip" data-lens="legal">.
+   Colour is never the only signal: a lens chip always carries an icon + name.
+   --------------------------------------------------------------------------- */
+:root {
+  --lens-architecture-fg: hsl(28 55% 32%);
+  --lens-architecture-bg: hsl(28 70% 94%);
+  --lens-legal-fg: hsl(262 55% 32%);
+  --lens-legal-bg: hsl(262 70% 94%);
+  --lens-design-fg: hsl(330 55% 32%);
+  --lens-design-bg: hsl(330 70% 94%);
+  --lens-software-fg: hsl(215 55% 32%);
+  --lens-software-bg: hsl(215 70% 94%);
+  --lens-data-ml-fg: hsl(190 55% 32%);
+  --lens-data-ml-bg: hsl(190 70% 94%);
+  --lens-geospatial-fg: hsl(150 55% 31%);
+  --lens-geospatial-bg: hsl(150 70% 94%);
+  --lens-hardware-fg: hsl(12 55% 32%);
+  --lens-hardware-bg: hsl(12 70% 94%);
+  --lens-writing-comms-fg: hsl(45 55% 32%);
+  --lens-writing-comms-bg: hsl(45 70% 94%);
+  --lens-research-fg: hsl(175 55% 30%);
+  --lens-research-bg: hsl(175 70% 94%);
+  --lens-health-fg: hsl(350 55% 32%);
+  --lens-health-bg: hsl(350 70% 94%);
+  --lens-domain-fg: hsl(95 55% 30%);
+  --lens-domain-bg: hsl(95 70% 94%);
+  --lens-funding-fg: hsl(60 55% 28%);
+  --lens-funding-bg: hsl(60 70% 94%);
+  --lens-project-mgmt-fg: hsl(240 55% 32%);
+  --lens-project-mgmt-bg: hsl(240 70% 94%);
+  --lens-translation-fg: hsl(285 55% 32%);
+  --lens-translation-bg: hsl(285 70% 94%);
+  --lens-accessibility-fg: hsl(120 55% 31%);
+  --lens-accessibility-bg: hsl(120 70% 94%);
+  --lens-community-fg: hsl(10 55% 32%);
+  --lens-community-bg: hsl(10 70% 94%);
+  --lens-general-fg: hsl(220 55% 32%);
+  --lens-general-bg: hsl(220 70% 94%);
+}
+.dark {
+  --lens-architecture-fg: hsl(28 70% 80%);
+  --lens-architecture-bg: hsl(28 40% 18%);
+  --lens-legal-fg: hsl(262 70% 80%);
+  --lens-legal-bg: hsl(262 40% 18%);
+  --lens-design-fg: hsl(330 70% 80%);
+  --lens-design-bg: hsl(330 40% 18%);
+  --lens-software-fg: hsl(215 70% 80%);
+  --lens-software-bg: hsl(215 40% 18%);
+  --lens-data-ml-fg: hsl(190 70% 80%);
+  --lens-data-ml-bg: hsl(190 40% 18%);
+  --lens-geospatial-fg: hsl(150 70% 80%);
+  --lens-geospatial-bg: hsl(150 40% 18%);
+  --lens-hardware-fg: hsl(12 70% 80%);
+  --lens-hardware-bg: hsl(12 40% 18%);
+  --lens-writing-comms-fg: hsl(45 70% 80%);
+  --lens-writing-comms-bg: hsl(45 40% 18%);
+  --lens-research-fg: hsl(175 70% 80%);
+  --lens-research-bg: hsl(175 40% 18%);
+  --lens-health-fg: hsl(350 70% 80%);
+  --lens-health-bg: hsl(350 40% 18%);
+  --lens-domain-fg: hsl(95 70% 80%);
+  --lens-domain-bg: hsl(95 40% 18%);
+  --lens-funding-fg: hsl(60 70% 80%);
+  --lens-funding-bg: hsl(60 40% 18%);
+  --lens-project-mgmt-fg: hsl(240 70% 80%);
+  --lens-project-mgmt-bg: hsl(240 40% 18%);
+  --lens-translation-fg: hsl(285 70% 80%);
+  --lens-translation-bg: hsl(285 40% 18%);
+  --lens-accessibility-fg: hsl(120 70% 80%);
+  --lens-accessibility-bg: hsl(120 40% 18%);
+  --lens-community-fg: hsl(10 70% 80%);
+  --lens-community-bg: hsl(10 40% 18%);
+  --lens-general-fg: hsl(220 70% 80%);
+  --lens-general-bg: hsl(220 40% 18%);
+}
+[data-lens="architecture"] {
+  --lens-fg: var(--lens-architecture-fg);
+  --lens-bg: var(--lens-architecture-bg);
+}
+[data-lens="legal"] {
+  --lens-fg: var(--lens-legal-fg);
+  --lens-bg: var(--lens-legal-bg);
+}
+[data-lens="design"] {
+  --lens-fg: var(--lens-design-fg);
+  --lens-bg: var(--lens-design-bg);
+}
+[data-lens="software"] {
+  --lens-fg: var(--lens-software-fg);
+  --lens-bg: var(--lens-software-bg);
+}
+[data-lens="data-ml"] {
+  --lens-fg: var(--lens-data-ml-fg);
+  --lens-bg: var(--lens-data-ml-bg);
+}
+[data-lens="geospatial"] {
+  --lens-fg: var(--lens-geospatial-fg);
+  --lens-bg: var(--lens-geospatial-bg);
+}
+[data-lens="hardware"] {
+  --lens-fg: var(--lens-hardware-fg);
+  --lens-bg: var(--lens-hardware-bg);
+}
+[data-lens="writing-comms"] {
+  --lens-fg: var(--lens-writing-comms-fg);
+  --lens-bg: var(--lens-writing-comms-bg);
+}
+[data-lens="research"] {
+  --lens-fg: var(--lens-research-fg);
+  --lens-bg: var(--lens-research-bg);
+}
+[data-lens="health"] {
+  --lens-fg: var(--lens-health-fg);
+  --lens-bg: var(--lens-health-bg);
+}
+[data-lens="domain"] {
+  --lens-fg: var(--lens-domain-fg);
+  --lens-bg: var(--lens-domain-bg);
+}
+[data-lens="funding"] {
+  --lens-fg: var(--lens-funding-fg);
+  --lens-bg: var(--lens-funding-bg);
+}
+[data-lens="project-mgmt"] {
+  --lens-fg: var(--lens-project-mgmt-fg);
+  --lens-bg: var(--lens-project-mgmt-bg);
+}
+[data-lens="translation"] {
+  --lens-fg: var(--lens-translation-fg);
+  --lens-bg: var(--lens-translation-bg);
+}
+[data-lens="accessibility"] {
+  --lens-fg: var(--lens-accessibility-fg);
+  --lens-bg: var(--lens-accessibility-bg);
+}
+[data-lens="community"] {
+  --lens-fg: var(--lens-community-fg);
+  --lens-bg: var(--lens-community-bg);
+}
+[data-lens="general"] {
+  --lens-fg: var(--lens-general-fg);
+  --lens-bg: var(--lens-general-bg);
+}
+.lens-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in oklab, var(--lens-fg, currentColor) 35%, transparent);
+  background: var(--lens-bg, var(--muted));
+  color: var(--lens-fg, var(--muted-foreground));
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
+/* Gentle entrance for home sections; removed entirely under reduced motion. */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.rise-in {
+  animation: rise-in 240ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise-in {
+    animation: none;
+  }
+}

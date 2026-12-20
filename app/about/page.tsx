@@ -7,14 +7,14 @@ import { REPO_URL } from '@/components/site-footer';
 export const metadata: Metadata = {
   title: 'About — build4good',
   description:
-    'build4good is a public directory where social-impact software ideas get upvoted, claimed and built by volunteers.',
+    'build4good is a workshop for ideas that help people: a forum where different skills weigh in, teams form, and things get built and shipped.',
 };
 
 const STEPS = [
-  { Icon: Lightbulb, title: 'Idea', text: 'Anyone posts a problem worth solving, with the help they need.' },
-  { Icon: GitBranch, title: 'Needs repo', text: `At ${REPO_UPVOTE_THRESHOLD} upvotes the idea earns a repository and a Discord channel.` },
-  { Icon: Hammer, title: 'Active', text: 'Maintainers and contributors build it in the open.' },
-  { Icon: PackageCheck, title: 'Shipped', text: 'People use it. Anyone can continue it.' },
+  { Icon: Lightbulb, title: 'Idea', text: 'Anyone posts a problem worth solving, and the kind of help it needs.' },
+  { Icon: GitBranch, title: 'Needs repo', text: `At ${REPO_UPVOTE_THRESHOLD} upvotes the idea earns a repository and a Discord channel. Lenses keep weighing in on threads.` },
+  { Icon: Hammer, title: 'Active', text: 'A team formed from open needs builds it in the open, with milestones and updates.' },
+  { Icon: PackageCheck, title: 'Shipped', text: 'People use it, a retro captures what was learned, and anyone can continue it.' },
 ];
 
 const FAQ = [
@@ -28,7 +28,7 @@ const FAQ = [
   },
   {
     q: 'Can I contribute without writing code?',
-    a: 'Yes. Each idea lists the help it needs: design, research, outreach, domain expertise and more. Use the "Needs a hand" filter on the directory.',
+    a: 'Yes, and most of the value comes from people who do not. Add your lens (law, architecture, design, health, translation and more) to a thread, or take on a small need from the needs board.',
   },
   {
     q: 'How is content moderated?',
@@ -44,9 +44,15 @@ export default function AboutPage() {
         Good ideas deserve more than a bookmark.
       </h1>
       <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
-        build4good is an open directory for social-impact software. We connect people who spot
-        problems with volunteers who can build solutions, and we keep every project open so anyone
-        can pick it up where it left off.
+        build4good is a workshop for ideas that help people. Someone posts an idea; a lawyer, an
+        architect, a designer, a clinician and a coder each respond from their own angle (their
+        lens). Small, specific needs turn goodwill into a team, and every project stays open so
+        anyone can pick it up where it left off.
+      </p>
+      <p className="mt-3">
+        <Link href="/ecosystem" className="text-primary underline-offset-4 hover:underline">
+          How the community works: lenses, threads, needs, teams, ranks and safety
+        </Link>
       </p>
 
       <section aria-labelledby="how" className="mt-14">

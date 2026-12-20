@@ -5,6 +5,7 @@ import type { DirectoryState } from './query';
 export default function SearchBar({ state }: { state: DirectoryState }) {
   return (
     <form action="/" method="GET" role="search" className="flex gap-2">
+      <input type="hidden" name="view" value="all" />
       {state.tag && <input type="hidden" name="tag" value={state.tag} />}
       {state.status && <input type="hidden" name="status" value={state.status} />}
       {state.sort && state.sort !== 'featured' && (

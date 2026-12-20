@@ -1,30 +1,40 @@
 # build4good
 
-A non-commercial public-good platform: people post social-impact project ideas and volunteer contributors turn them into living projects. Zero budget by design: Next.js + Supabase (Postgres, Auth) + optional Resend for email.
+A non-commercial public-good platform and **a workshop for ideas that help people**. Someone posts an idea; people with different skills (law, architecture, design, health, translation, code and more) weigh in from their own angle, a team forms around small specific needs, and they build and ship it together. Next.js 16 + Supabase (Postgres, Auth, RLS), deployed to Cloudflare Workers with `@opennextjs/cloudflare`; optional Resend for email.
+
+New here? Read [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) for how the community works.
 
 ## Features
 
+**Home and discovery**
+- `/` is a landing page for visitors (how it works, live Impact Pulse, lenses that have joined, featured ideas, open needs, hot threads) and a personalised "For you" feed once signed in: a "Your first 10 minutes" card with three matched actions, ideas ranked by match, hot threads and updates from ideas you follow.
+- The full directory (search, status filter, sorts, tags, "needs a hand", pagination) lives at `/?view=all`.
+- Unified search at `/search` across ideas, threads, replies, needs and people, grouped by type with highlighted snippets (Postgres full-text search; hidden content is never returned).
+- RSS: `/feed.xml` (ideas), `/feed.xml?type=threads`, `/feed.xml?idea=<slug>`; `sitemap.xml` includes ideas and public threads; `robots.txt`; JSON-LD (Organization, WebSite + SearchAction); dynamic Open Graph images.
+
+**Forum for ideas**
+- Typed threads per idea (discussion, question, critique request, expert wanted, resource, update, retro), one-level replies, accepted answers, pinned decisions.
+- **Lenses:** every reply can speak "as" a discipline (16 of them). Professional lenses automatically stamp a versioned "peer input, not professional advice" disclaimer.
+- Helpful / insightful / needs-evidence / thanks reactions (no downvotes), mentions, follows, bookmarks, notifications.
+
+**From talk to team**
+- Needs board with sizes and lenses, "I can help" offers, accept/decline, team roster by lens.
+- Milestones, tasks, project updates and a contribution ledger that credits non-code work.
+- Skills profiles with availability, matching ("Ideas that need you", "People this idea needs"), endorsements by lens, self-declared and verified attestations.
+
 **Lifecycle**
-- Statuses: `idea -> needs-repo -> active -> sponsored -> shipped`, plus `paused` and `archived` (see the state diagram below).
-- Fact sheet (repo, demo, docs, funding links), team roles, and an activity timeline per project.
-- Discord webhooks for status changes and activity (fire-and-forget; failures never block users).
+- Statuses: `idea -> needs-repo -> active -> sponsored -> shipped`, plus `paused` and `archived`.
+- Fact sheet (repo, demo, docs, funding links), team roles, activity timeline, Discord webhooks.
 - **Auto-promote:** an idea reaching **3 upvotes** moves to `needs-repo`.
 
-**Moderation**
-- Flag button on projects and comments; admin flags queue (`/admin/flags`).
-- Admins can hide content (`/admin/hidden`); hidden items disappear from public reads via RLS.
-- Admin tag management (`/admin/tags`).
+**Trust and safety**
+- Trust ladder (New, Member, Trusted, Steward) scaling rate limits; spam heuristics hold risky posts for review.
+- Report categories, moderator queue, sanctions (mute with expiry), full moderation log; admins can hide content.
+- Emails are never exposed to clients; people can opt out of discovery; GitHub OAuth and email magic links with rate limits; security headers, open-redirect-safe `next`, POST-only logout.
 
-**Discovery**
-- Search, sorts, tag filters and pagination on the directory.
-- Public contributor profiles.
-- RSS feed (`/feed.xml`), `sitemap.xml`, `robots.txt`.
-- Dynamic Open Graph images for the site and each project.
-
-**Auth and safety**
-- GitHub OAuth and email magic links (console output locally, Resend in production).
-- Magic-link rate limits (5 per 10 minutes per IP and per email), honeypot, uniform responses.
-- Security headers, open-redirect-safe `next` handling, POST-only logout.
+**Ops**
+- Cloudflare Workers deployment with Cron Triggers (hot threads every 5 minutes, trust levels and need expiry hourly, notification pruning daily). See [docs/DEPLOY_CLOUDFLARE.md](docs/DEPLOY_CLOUDFLARE.md).
+- `supabase db reset` loads a living demo community: about 29 people across all 16 lenses, 39 ideas, 57 threads, needs, offers, teams, milestones, endorsements and notifications.
 
 ## Quick start
 

@@ -1,11 +1,13 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "build4good",
-  "main": ".open-next/worker.js",
+  "main": "worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "binding": "ASSETS", "directory": ".open-next/assets" },
   "observability": { "enabled": true },
+  // Cron Triggers handled by scheduled() in worker.ts (see lib/cron.ts)
+  "triggers": { "crons": ["*/5 * * * *", "0 * * * *", "15 3 * * *"] },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "build4good" }],
   // Non-secret runtime vars. NEXT_PUBLIC_* are inlined at BUILD time, so they
   // must also be in the build environment (.env.production / CI env).

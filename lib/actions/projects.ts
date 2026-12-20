@@ -11,9 +11,14 @@ import { getProjectWebhookInternal } from '@/lib/supabase/admin';
 import {
   friendlyError,
   isHttpUrl,
-  isRateLimited,
   UUID_PATTERN,
 } from '@/lib/actions/errors';
+
+// Mirrors flags_category_check in migration 0009.
+const FLAG_CATEGORIES = [
+  'spam', 'harassment', 'misinformation', 'unsafe_advice', 'false_credentials',
+  'impersonation', 'off_topic', 'ip_violation', 'privacy', 'other',
+];
 
 export type ActionState = { ok?: boolean; error?: string; message?: string };
 
@@ -160,48 +165,11 @@ export async function toggleUpvote(projectId: string) {
   };
 }
 
-export async function addComment(formData: FormData): Promise<void> {
-  const requestedSlug = String(formData.get('slug') ?? '');
-  const { supabase, user } = await requireUser(`/projects/${requestedSlug}`);
-
-  const projectId = String(formData.get('project_id') ?? '');
-  const body = String(formData.get('body') ?? '').trim();
-  const isSuggestion = formData.get('is_suggestion') === 'on';
-
-  // Use the stored slug for redirects, not the client-supplied one.
-  const { data: project } = UUID_PATTERN.test(projectId)
-    ? await supabase.from('projects').select('slug').eq('id', projectId).maybeSingle()
-    : { data: null };
-  if (!project) redirect('/');
-  const slug = project.slug;
-
-  let failure: string | null = null;
-  if (!body) failure = 'empty';
-  else if (body.length > LIMITS.COMMENT_MAX) failure = 'too_long';
-  else {
-    const { error } = await supabase.from('comments').insert({
-      project_id: projectId,
-      user_id: user.id,
-      body,
-      is_suggestion: isSuggestion,
-    });
-    if (error) failure = isRateLimited(error) ? 'rate_limited' : 'failed';
-  }
-
-  if (failure) {
-    // Surface via ?comment_error=empty|too_long|rate_limited|failed
-    redirect(`/projects/${slug}?comment_error=${failure}#comments`);
-  }
-
-  revalidatePath(`/projects/${slug}`);
-  revalidatePath('/');
-  redirect(`/projects/${slug}#comments`);
-}
-
 export async function flagItem(input: {
-  itemType: 'project' | 'comment';
+  itemType: 'project' | 'comment' | 'thread' | 'post';
   itemId: string;
   reason?: string;
+  category?: string;
 }): Promise<ActionState> {
   const supabase = await createClient();
   const {
@@ -209,7 +177,7 @@ export async function flagItem(input: {
   } = await supabase.auth.getUser();
   if (!user) return { error: 'AUTH_REQUIRED' };
 
-  if (input.itemType !== 'project' && input.itemType !== 'comment')
+  if (!['project', 'comment', 'thread', 'post'].includes(input.itemType))
     return { error: 'Unknown item type.' };
   if (!UUID_PATTERN.test(input.itemId)) return { error: 'Item not found.' };
 
@@ -219,11 +187,16 @@ export async function flagItem(input: {
       error: `Reason must be ${LIMITS.FLAG_REASON_MAX} characters or fewer.`,
     };
 
+  const category = FLAG_CATEGORIES.includes(input.category ?? '')
+    ? input.category
+    : 'other';
+
   const { error } = await supabase.from('flags').insert({
     item_type: input.itemType,
     item_id: input.itemId,
     user_id: user.id,
     reason,
+    category,
   });
 
   if (error) {

@@ -29,5 +29,6 @@ export function directoryHref(
   if (next.help) params.set('help', '1');
   if (next.page && next.page > 1) params.set('page', String(next.page));
   const query = params.toString();
-  return query ? `/?${query}` : '/';
+  // `view=all` keeps the directory open even with no filters (the bare `/` is the home feed).
+  return query ? `/?view=all&${query}` : '/?view=all';
 }
