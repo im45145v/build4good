@@ -17,7 +17,7 @@ export const KIND_META: Record<NotificationKind, { label: string; description: s
   thread_match: { label: 'Questions for your lens', description: 'A thread asks for your kind of expertise.' },
   answer_accepted: { label: 'Accepted replies', description: 'Your reply was accepted as the answer.' },
   endorsement: { label: 'Endorsements', description: 'A peer endorsed you for a discipline.' },
-  team_joined: { label: 'Team invitations', description: 'You were added to an idea team.' },
+  team_joined: { label: 'Team invitations', description: 'You were invited to, or added to, an idea team.' },
   moderation: { label: 'Moderation notices', description: 'Rule reminders and decisions about your content. Always on.' },
 };
 
@@ -126,6 +126,10 @@ export function notificationSentence(n: NotificationRow, ctx: SentenceContext = 
         tone: 'positive',
       };
     case 'team_joined': {
+      if (data.invited === true) {
+        // consent flow (migration 0015): the invitation is pending until the invitee accepts it
+        return { text: `${who(n)} invited you to a team${where(n)}. Review the invitation.`, href: '/me/invitations', tone: 'default' };
+      }
       const role = typeof data.role_label === 'string' && data.role_label ? ` as ${data.role_label}` : '';
       return { text: `${who(n)} added you to the team${where(n)}${role}.`, href: ideaHref(slug), tone: 'positive' };
     }

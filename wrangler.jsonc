@@ -22,7 +22,9 @@
   // Optional Workers AI binding for AI collaborators (docs/ai/SETUP.md). Absent => AI shows
   // "unavailable" unless ANTHROPIC_API_KEY or AI_PROVIDER=mock is set. Then run `npm run cf-typegen`.
   // "ai": { "binding": "AI" },
-  // Optional: uncomment after `wrangler kv namespace create RATE_LIMIT`
+  // REQUIRED IN PRODUCTION (SEC-11): `wrangler kv namespace create RATE_LIMIT`, then uncomment. Without it every isolate
+  // keeps its own counters (the app then applies a stricter per-isolate cap, but that is only a speed bump). Also add a
+  // Cloudflare WAF rate-limiting rule on POST /api/auth/email and consider Turnstile on the login form.
   // "kv_namespaces": [{ "binding": "RATE_LIMIT", "id": "<KV_ID>" }],
   // Optional ISR cache: wrangler r2 bucket create build4good-cache
   // "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "build4good-cache" }]

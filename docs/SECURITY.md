@@ -23,9 +23,15 @@ Adversaries: anonymous abusers (spam, scraping, enumeration), authenticated bad 
 
 **Health endpoint** returns only up/down plus version/commit; errors are not echoed.
 
+## Abuse controls added in migration 0015
+
+See `docs/security/FIXES.md`: trust level 1 needs real posts; auto-hold needs 4 qualified reporters; consent-based team/role invitations;
+database-level Discord webhook validation; standing checks in `can_manage_project()`; upvote, AI-run and credit farming limits; magic links are
+only printed with `NODE_ENV !== 'production'` and `SMTP_MODE=console`.
+
 ## Known limitations
 
-- The in-memory rate limiter is per instance and resets on cold start (serverless). Use Upstash Redis / Vercel KV or a DB-backed counter for real enforcement. Only the magic-link flow is rate limited at the app layer; other writes rely on RLS and database constraints.
+- The in-memory rate limiter is per instance and resets on cold start (serverless). On Workers, bind the `RATE_LIMIT` KV namespace (required in production); without it a stricter per-isolate cap applies. Use Upstash Redis / Vercel KV or a DB-backed counter for real enforcement. Only the magic-link flow is rate limited at the app layer; other writes rely on RLS and database constraints.
 - `x-forwarded-for` is trusted as sent by the platform (Vercel sets it); behind other proxies configure the hop count.
 - No CAPTCHA; the honeypot stops only naive bots.
 - No strict script-src CSP (see above).

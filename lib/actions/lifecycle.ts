@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { validateTransition } from '@/lib/lifecycle';
-import { postToDiscord } from '@/lib/discord';
+import { isDiscordWebhookUrl, postToDiscord } from '@/lib/discord';
 import {
   CONTINUE_COOLDOWN_DAYS,
   STATUS_LABELS,
@@ -13,9 +13,6 @@ import {
 } from '@/lib/constants';
 import type { ActionState } from '@/lib/actions/projects';
 import { friendlyError, UUID_PATTERN } from '@/lib/actions/errors';
-
-const WEBHOOK_PATTERN =
-  /^https:\/\/(canary\.|ptb\.)?discord(app)?\.com\/api\/webhooks\//i;
 
 async function requireUser(nextPath: string) {
   const supabase = await createClient();
@@ -91,7 +88,7 @@ export async function grantFactEditor(
 ): Promise<ActionState> {
   const projectId = String(formData.get('project_id') ?? '');
   const identifier = String(formData.get('identifier') ?? '').trim();
-  const { supabase, user } = await requireUser('/');
+  const { supabase } = await requireUser('/');
 
   if (!projectId || !identifier)
     return { error: 'Enter an email or GitHub username.' };
@@ -110,48 +107,48 @@ export async function grantFactEditor(
   if (!canManage)
     return { error: 'Only the proposer or a maintainer can grant editor access.' };
 
-  // Exact (case-insensitive) match on email or GitHub username, done in a
-  // SECURITY DEFINER rpc that only managers may call. No wildcard search.
-  const { data: matches, error: lookupError } = await supabase.rpc(
-    'find_user_for_grant',
-    { p_identifier: identifier }
-  );
-  if (lookupError) return { error: friendlyError(lookupError) };
-
-  const found = (matches ?? []) as {
-    id: string;
-    name: string | null;
-    github_username: string | null;
-  }[];
-  if (found.length === 0)
-    return {
-      error: `No user found for "${identifier}". Enter their exact email or GitHub username.`,
-    };
-  if (found.length > 1)
-    return {
-      error: `More than one user matches "${identifier}". Use their email address instead.`,
-    };
-  const target = found[0];
-
-  const { error } = await supabase.from('project_roles').upsert(
-    {
-      project_id: projectId,
-      user_id: target.id,
-      granted_by: user.id,
-      role: 'fact_editor',
-    },
-    { onConflict: 'project_id,user_id,role', ignoreDuplicates: true }
-  );
+  // Consent flow (migration 0015, SEC-05/SEC-09): the RPC looks the person up by exact email or GitHub username and
+  // creates a PENDING invitation they must accept. It answers identically whether or not an account exists, so this
+  // form is not an account/email oracle and nobody gets a role they did not agree to.
+  const { error } = await supabase.rpc('invite_to_project', {
+    p_project_id: projectId,
+    p_identifier: identifier,
+    p_kind: 'fact_editor',
+  });
   if (error) return { error: friendlyError(error) };
-  // 'role_granted' is logged by a trigger on project_roles.
 
   revalidatePath(`/projects/${project.slug}`);
   return {
     ok: true,
-    message: `${
-      target.name ?? target.github_username ?? 'That user'
-    } can now edit the fact sheet.`,
+    message:
+      'If an account matches, an invitation to edit the fact sheet has been sent. They need to accept it first.',
   };
+}
+
+/** Accept or decline a team / role invitation addressed to the signed-in user (migration 0015). */
+export async function respondToInvitation(
+  inviteId: string,
+  accept: boolean
+): Promise<ActionState> {
+  const { supabase } = await requireUser('/me/notifications');
+  if (!UUID_PATTERN.test(inviteId)) return { error: 'Invitation not found.' };
+
+  const { data: invite } = await supabase
+    .from('project_invitations')
+    .select('project:projects(slug)')
+    .eq('id', inviteId)
+    .maybeSingle();
+
+  const { error } = await supabase.rpc('respond_to_project_invitation', {
+    p_invite_id: inviteId,
+    p_accept: accept,
+  });
+  if (error) return { error: friendlyError(error) };
+
+  const slug = (invite?.project as unknown as { slug?: string } | null)?.slug;
+  if (slug) revalidatePath(`/projects/${slug}`);
+  revalidatePath('/me/notifications');
+  return { ok: true, message: accept ? 'You joined the team.' : 'Invitation declined.' };
 }
 
 /**
@@ -227,7 +224,7 @@ export async function setDiscordWebhook(
   if (!canManage)
     return { error: 'Only the proposer or a maintainer can configure the webhook.' };
 
-  if (url && !WEBHOOK_PATTERN.test(url)) {
+  if (url && !isDiscordWebhookUrl(url)) {
     return {
       error: 'Enter a valid Discord webhook URL (https://discord.com/api/webhooks/…).',
     };

@@ -13,10 +13,13 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
   },
+  // SEC-18: HSTS (also set it at the Cloudflare edge), cross-origin opener isolation, tighter CSP directives.
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   {
     key: "Content-Security-Policy",
     value:
-      "base-uri 'self'; object-src 'none'; frame-ancestors 'none'",
+      "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' https: data: blob:",
   },
 ];
 

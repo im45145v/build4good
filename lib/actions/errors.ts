@@ -1,7 +1,8 @@
 // Maps database errors to short, safe messages. Raw Postgres/PostgREST text is
 // never shown to users; unknown errors are logged for the operator only.
 // SQLSTATEs RL001/NF001/ST001/CP001/CP002 are raised by migration 0004;
-// SP001/SP002 (spam heuristics) and TL001 (thread locked) by 0006.
+// SP001/SP002 (spam heuristics) and TL001 (thread locked) by 0006;
+// TR001 (not established yet), IV001 (invitation closed) and WH001 (bad webhook URL) by 0015.
 
 export const RATE_LIMITED_MESSAGE =
   'You are posting fast. Take a breath and try again in a minute.';
@@ -45,10 +46,18 @@ export function friendlyError(
       return 'You already posted this. Edit your earlier post instead of repeating it.';
     case 'TL001':
       return 'This thread is locked, so new replies are paused.';
+    // 0015 security fixes
+    case 'TR001':
+      return 'This is open to members with a little more history on the platform. Join a few discussions first and try again.';
+    case 'IV001':
+      return 'That invitation is no longer open.';
+    case 'WH001':
+      return 'Enter a valid Discord webhook URL (https://discord.com/api/webhooks/…).';
     case '22023':
       return 'That request is not allowed here. Check the details and try again.';
     default:
-      console.error('[build4good] database error:', error.code, error.message);
+      // Log the code only: Postgres messages/details can contain key values (emails, handles).
+      console.error('[build4good] database error:', error.code);
       return fallback;
   }
 }

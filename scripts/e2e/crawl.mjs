@@ -11,7 +11,7 @@ const N = Number(args[0] ?? 0);
 const opt = (n) => { const i = args.indexOf(n); return i > 0 ? args[i + 1] : undefined; };
 const inst = instance(N);
 const personas = (opt('--personas') || Object.keys(PERSONAS).join(',')).split(',');
-const QUICK = args.includes('--quick');
+const QUICK_ALL = args.includes('--quick');
 
 // ---------------- route inventory ----------------
 const projects = dbRows(inst, `select p.id, p.slug, p.status, p.hidden_at is not null as hidden, p.thread_count, p.open_needs_count, p.member_count, p.update_count, p.ai_enabled from projects p order by p.slug`);
@@ -33,6 +33,7 @@ const rich = [...new Set([
 const TABS = ['discussion', 'needs', 'team', 'build', 'updates', 'ai', 'about'];
 
 function routes(persona) {
+  const QUICK = QUICK_ALL || !['anon', 'member', 'admin'].includes(persona);
   const r = [];
   const add = (u, kind = 'page') => r.push({ url: u, kind });
   ['/', '/about', '/ecosystem', '/help-wanted', '/login', '/login?next=/me', '/login?error=link', '/people', '/needs', '/search',
@@ -170,7 +171,7 @@ for (const persona of personas) {
   for (const route of list) {
     cur = { console: [], pageerrors: [], failed: [] };
     const g0 = fileSize(inst.gwLog), a0 = fileSize(inst.appLog);
-    const rec = { persona, url: route.url, kind: route.kind };
+    const rec = { persona, url: route.url, kind: route.kind }; const ts0 = Date.now(); if (process.env.VERBOSE) console.log("..", persona, route.url);
     try {
       if (route.kind === 'api') {
         const rs = await ctx.request.get(inst.app + route.url, { maxRedirects: 0, timeout: 60000 });
@@ -187,11 +188,15 @@ for (const persona of personas) {
       }
     } catch (e) { rec.navError = String(e.message || e).split('\n')[0]; }
     await sleep(120);
+    if (rec.status === 404 || rec.status === 410) { // the document's own failed-load is expected for 404 pages
+      cur.console = cur.console.filter((c) => !/Failed to load resource.*404/.test(c));
+      cur.failed = cur.failed.filter((c) => !c.includes(route.url.split('#')[0]));
+    }
     rec.console = cur.console; rec.pageerrors = cur.pageerrors; rec.failed = cur.failed;
     rec.gw = gwSince(inst, g0).map(gwBrief);
     rec.appErrors = appSince(inst, a0).filter((l) => /error|⨯|failed|TypeError|Unhandled|digest/i.test(l)).slice(0, 8);
     rec.bad = !!(rec.navError || rec.boundary || rec.status >= 500 || rec.gw.length || rec.appErrors.length || rec.pageerrors.length || (rec.anomalies && rec.anomalies.length) || rec.console.length || rec.failed.length);
-    results.push(rec);
+    rec.ms = Date.now() - ts0; results.push(rec);
     if (rec.bad) process.stdout.write(`! ${persona} ${route.url} -> ${rec.status ?? rec.navError} gw=${rec.gw.length} app=${rec.appErrors.length} anom=${rec.anomalies?.length ?? 0}\n`);
   }
   console.log(`persona ${persona}: ${list.length} routes done (${((Date.now() - t0) / 1000) | 0}s)`);

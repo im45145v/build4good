@@ -19,7 +19,9 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const code = params.get('code');
   const tokenHash = params.get('token_hash');
-  const type = params.get('type') as EmailOtpType | null;
+  // Only the types our own magic links use; anything else is rejected before it reaches Supabase (SEC-20).
+  const rawType = params.get('type');
+  const type = (['magiclink', 'email', 'signup'] as const).find((t) => t === rawType) as EmailOtpType | undefined;
   const next = safeNext(params.get('next'));
   const origin = siteOrigin(request);
 

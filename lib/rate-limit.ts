@@ -12,6 +12,11 @@
  * On Cloudflare Workers, `rateLimitAsync` uses a KV namespace bound as
  * `RATE_LIMIT` when present (shared across isolates; eventually consistent and
  * non-atomic, so still best-effort), and otherwise falls back to this map.
+ *
+ * PRODUCTION REQUIREMENT (SEC-11): bind the `RATE_LIMIT` KV namespace (see wrangler.jsonc) and add a Cloudflare WAF
+ * rate-limiting rule for `POST /api/auth/email`. Without KV every Workers isolate has its own counters, so the
+ * effective limit is (isolates x limit). When no KV is bound on Workers (or the KV call fails) `rateLimitAsync`
+ * therefore applies a STRICTER per-isolate cap (`STRICT_FALLBACK_DIVISOR`) and logs a one-time warning.
  */
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 
@@ -105,7 +110,21 @@ export function getRateLimitKv(): KvLike | null {
   }
 }
 
-/** Adapter-selecting limiter: KV when bound, in-memory otherwise. */
+/** Divisor applied to the limit when the shared KV store is unavailable on Workers (min result 1). */
+export const STRICT_FALLBACK_DIVISOR = 3;
+
+export function strictLimit(limit: number): number {
+  return Math.max(1, Math.floor(limit / STRICT_FALLBACK_DIVISOR));
+}
+
+/** True inside a Cloudflare Workers isolate. */
+export function isWorkersRuntime(): boolean {
+  return typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+}
+
+let warnedNoKv = false;
+
+/** Adapter-selecting limiter: KV when bound, stricter in-memory cap on Workers without KV, in-memory elsewhere. */
 export async function rateLimitAsync(
   key: string,
   limit: number,
@@ -118,7 +137,15 @@ export async function rateLimitAsync(
       return await kvRateLimit(kv, key, limit, windowMs, now);
     } catch (error) {
       console.error('[build4good] KV rate limit failed, using memory:', (error as Error).message);
+      return rateLimit(key, strictLimit(limit), windowMs, now);
     }
+  }
+  if (isWorkersRuntime()) {
+    if (!warnedNoKv) {
+      warnedNoKv = true;
+      console.warn('[build4good] RATE_LIMIT KV is not bound: using a stricter per-isolate cap. Bind KV in production.');
+    }
+    return rateLimit(key, strictLimit(limit), windowMs, now);
   }
   return rateLimit(key, limit, windowMs, now);
 }

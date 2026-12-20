@@ -1099,6 +1099,10 @@ update public.milestones set completed_at = pg_temp.ago(70) where id = pg_temp.k
 update public.milestones set completed_at = pg_temp.ago(48) where id = pg_temp.k('milestone','forest-1');
 
 -- Endorsements require shared history (a thread, team or offer)
+-- Endorsers must be established accounts (trust >= 1: 0015 requires real posts, not just a profile). The final
+-- recompute_all_trust_levels() below re-derives everyone's level from real activity.
+update public.users set trust_level = 1
+  where id in (pg_temp.u(1), pg_temp.u(2), pg_temp.u(5), pg_temp.u(9), pg_temp.u(16)) and trust_level < 1;
 insert into public.endorsements (id, endorser_id, endorsee_id, discipline_id, project_id, note, created_at)
 select pg_temp.k('endorse', v.a || ':' || v.b || ':' || v.d), pg_temp.u(v.a), pg_temp.u(v.b), pg_temp.dz(v.d), pg_temp.pj(v.p), v.note, pg_temp.ago(v.age_d * 24)
 from (values

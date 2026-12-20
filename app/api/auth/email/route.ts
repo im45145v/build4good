@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { safeNext } from '@/lib/safe-next';
-import { sendMagicLink } from '@/lib/send-magic-link';
+import { redactEmails, sendMagicLink } from '@/lib/send-magic-link';
 import { guardMagicLinkAsync } from '@/lib/magic-link-guard';
 
 // Uniform response: never reveals whether the account exists or whether
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   try {
     await sendMagicLink(guard.email, safeNext(body.next));
   } catch (error) {
-    console.error('[build4good] magic link failed:', (error as Error).message);
+    console.error('[build4good] magic link failed:', redactEmails((error as Error).message));
   }
   return OK();
 }

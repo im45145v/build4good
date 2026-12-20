@@ -1,26 +1,33 @@
--- SEC-07: ai_begin_run is callable directly by any participant (trust 0). It creates a queued run for any ai_enabled project
--- with ANY lens string and no job is ever executed, but it takes the 3-minute 'ai_busy' lock and counts toward
--- per_project_daily_runs (default 6), so legitimate incubations are locked out for the day.
+-- SEC-07: ai_begin_run was callable directly by any participant with any lens string, taking the project lock/quota.
+-- FIXED in 0015: lens whitelist, trust >= 1 for non-managers, per-user/project cap, stale queued runs stop counting.
 \ir _lib.sql
-select pg_temp.mkuser(9060, 0);
+select pg_temp.mkuser(9060, 0), pg_temp.mkuser(9061, 0);
+select pg_temp.promote(9061);
 update projects set ai_enabled = true where slug = 'street-dog-feeding';
 select id as pid from projects where slug = 'street-dog-feeding' \gset
 delete from ai_runs where project_id = :'pid';
-set role authenticated; select pg_temp.as_(9060);
-select ai_begin_run(:'pid','lens',array['not_a_real_lens']);          -- accepted: arbitrary lens string
-select 'expect ai_busy error next';
-select ai_begin_run(:'pid','lens',array['architect']);
-reset role;
--- simulate 3 min passing 5 more times (attacker just waits): fill the per-project daily quota
-update ai_runs set created_at = now() - interval '5 minutes' where project_id = :'pid';
-insert into ai_runs(project_id, triggered_by, kind, lens, status, created_at)
-  select :'pid', pg_temp.uid(9060), 'lens', 'x', 'queued', now() - interval '4 minutes' from generate_series(1,5);
-update ai_runs set created_at = now() - interval '5 minutes' where project_id = :'pid';
-select 'runs today for project' as note, count(*) from ai_runs where project_id=:'pid' and parent_run_id is null and created_at > now() - interval '1 day';
--- now a legitimate maintainer cannot incubate:
 select proposer_id as owner from projects where id=:'pid' \gset
-set role authenticated; select set_config('request.jwt.claim.sub', :'owner', false);
-select 'VULNERABLE if RL001 rate_limited' as expect;
-select ai_begin_run(:'pid','incubation',array['architect','feasibility']);
+set role authenticated; select pg_temp.as_(9060);
+select 'trust-0 bogus lens' as note, pg_temp.errcode($q$select ai_begin_run('$q$ || :'pid' || $q$','lens',array['not_a_real_lens'])$q$) as result;
+select 'trust-0 valid lens' as note, pg_temp.errcode($q$select ai_begin_run('$q$ || :'pid' || $q$','lens',array['architect'])$q$) as result;
+select pg_temp.as_(9061);
+select 'trust-1 bogus lens' as note, pg_temp.errcode($q$select ai_begin_run('$q$ || :'pid' || $q$','lens',array['not_a_real_lens'])$q$) as result;
 reset role;
+select pg_temp.verdict('SEC-07a', (select count(*) = 0 from ai_runs where project_id=:'pid'), 'bogus lens and untrusted callers create no runs');
+-- an established participant: first run ok, then per-user cap (2/day) stops lock-and-burn
+set role authenticated; select pg_temp.as_(9061);
+select pg_temp.errcode($q$select ai_begin_run('$q$ || :'pid' || $q$','lens',array['architect'])$q$) as first_run;
+reset role; update ai_runs set created_at = now() - interval '5 minutes', status = 'succeeded' where project_id=:'pid';
+set role authenticated; select pg_temp.as_(9061);
+select pg_temp.errcode($q$select ai_begin_run('$q$ || :'pid' || $q$','lens',array['feasibility'])$q$) as second_run;
+reset role; update ai_runs set created_at = now() - interval '5 minutes', status = 'succeeded' where project_id=:'pid';
+set role authenticated; select pg_temp.as_(9061);
+select 'third run by the same participant' as note, pg_temp.errcode($q$select ai_begin_run('$q$ || :'pid' || $q$','lens',array['summarizer'])$q$) as result;
+reset role;
+select pg_temp.verdict('SEC-07b', (select count(*) = 2 from ai_runs where project_id=:'pid'), 'one participant is capped at 2 runs/day per idea');
+-- the maintainer is unaffected by that participant
+set role authenticated; select set_config('request.jwt.claim.sub', :'owner', false);
+select pg_temp.verdict('SEC-07c-control', pg_temp.errcode($q$select ai_begin_run('$q$ || :'pid' || $q$','incubation',array['architect','feasibility'])$q$) = 'OK', 'maintainer can still incubate');
+reset role;
+delete from ai_runs where project_id=:'pid';
 update projects set ai_enabled = false where slug = 'street-dog-feeding';

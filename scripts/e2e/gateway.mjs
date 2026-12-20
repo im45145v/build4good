@@ -29,6 +29,15 @@ function sql(query) {
     p.stdin.end(`select coalesce(json_agg(t), '[]'::json) from (${query}) t;`);
   });
 }
+function exec(query) {
+  return new Promise((resolve, reject) => {
+    const p = spawn('su', ['postgres', '-c', `psql -p ${PGPORT} -d ${DB} -At -q -v ON_ERROR_STOP=1`]);
+    let out = '', err = '';
+    p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d));
+    p.on('close', (code) => code === 0 ? resolve(out.trim()) : reject(new Error(err.trim() || `psql exit ${code}`)));
+    p.stdin.end(query);
+  });
+}
 const rows = async (q) => JSON.parse((await sql(q)) || '[]');
 const USER_COLS = `id, aud, role, email, email_confirmed_at, raw_app_meta_data as app_metadata,
   raw_user_meta_data as user_metadata, created_at, updated_at, last_sign_in_at`;
@@ -44,12 +53,11 @@ const userById = async (id) => { const r = await rows(`select ${USER_COLS} from 
 const userByEmail = async (e) => { const r = await rows(`select ${USER_COLS} from auth.users where lower(email) = lower(${lit(e)})`); return r[0] && shapeUser(r[0]); };
 async function createUser(email, meta = {}) {
   const id = crypto.randomUUID();
-  await sql(`insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  await exec(`insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
     confirmation_token, recovery_token, email_change_token_new, email_change, email_change_token_current, phone_change,
     phone_change_token, reauthentication_token, raw_app_meta_data, raw_user_meta_data, is_super_admin, created_at, updated_at)
     values (${lit(id)}, '00000000-0000-0000-0000-000000000000', 'authenticated','authenticated', ${lit(email)}, '', now(),
-    '','','','','','','','', '{"provider":"email","providers":["email"]}', ${lit(JSON.stringify(meta))}::jsonb, false, now(), now())
-    returning id`);
+    '','','','','','','','', '{"provider":"email","providers":["email"]}', ${lit(JSON.stringify(meta))}::jsonb, false, now(), now())`);
   return userById(id);
 }
 
