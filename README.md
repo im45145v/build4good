@@ -1,76 +1,139 @@
-build4good is a non-commercial public-good project — a zero-budget platform where people post social-impact project ideas and volunteer contributors turn them into living projects.
+# build4good
 
-It runs fully locally: Supabase (Postgres + Auth) in Docker, GitHub OAuth, and email magic links. No cloud accounts are required except GitHub.
+A non-commercial public-good platform: people post social-impact project ideas and volunteer contributors turn them into living projects. Zero budget by design: Next.js + Supabase (Postgres, Auth) + optional Resend for email.
 
-## What works today
+## Features
 
-- **Directory** (`/`) — public read, featured ideas first, then most recent activity, tag filter, 20 per page.
-- **Post an idea** (`/projects/new`) — auth-gated; live preview, summary ≤ 500 chars, up to 5 curated tags (request a new one), help-needed chips, optional repo URL and Discord request.
-- **Idea page** (`/projects/[slug]`) — public read, upvote toggle with `N/3 upvotes to open a repo`, comments and suggestions, flag button.
-- **Admin** (`/admin/tags`) — pending tag requests, approve/reject (admins only).
-- **Auth** — GitHub OAuth and email magic links; sessions refresh in middleware.
+**Lifecycle**
+- Statuses: `idea -> needs-repo -> active -> sponsored -> shipped`, plus `paused` and `archived` (see the state diagram below).
+- Fact sheet (repo, demo, docs, funding links), team roles, and an activity timeline per project.
+- Discord webhooks for status changes and activity (fire-and-forget; failures never block users).
+- **Auto-promote:** an idea reaching **3 upvotes** moves to `needs-repo`.
 
-Out of scope for now: status transitions, fact-sheet editing, Discord/GitHub integrations, and moderation hiding.
+**Moderation**
+- Flag button on projects and comments; admin flags queue (`/admin/flags`).
+- Admins can hide content (`/admin/hidden`); hidden items disappear from public reads via RLS.
+- Admin tag management (`/admin/tags`).
+
+**Discovery**
+- Search, sorts, tag filters and pagination on the directory.
+- Public contributor profiles.
+- RSS feed (`/feed.xml`), `sitemap.xml`, `robots.txt`.
+- Dynamic Open Graph images for the site and each project.
+
+**Auth and safety**
+- GitHub OAuth and email magic links (console output locally, Resend in production).
+- Magic-link rate limits (5 per 10 minutes per IP and per email), honeypot, uniform responses.
+- Security headers, open-redirect-safe `next` handling, POST-only logout.
 
 ## Quick start
 
 ```bash
-cp .env.example .env          # fill in the keys printed by `supabase start`
+cp .env.example .env     # fill in the keys printed by `supabase start`
 supabase start
-supabase db reset             # applies migrations + demo seed
-npm run dev
-# open http://localhost:3000
+supabase db reset        # migrations + demo seed
+npm install
+npm run dev              # http://localhost:3000
 ```
 
-## Env vars
+More detail in [docs/LOCAL_DEV.md](docs/LOCAL_DEV.md).
 
-`.env` (used by the Next.js app):
+## Scripts
 
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Dev server |
+| `npm run build` / `npm start` | Production build / serve |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Vitest unit tests |
+
+## Environment variables
+
+| Var | Required | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | yes | Supabase API URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Public anon key (RLS protects data) |
+| `SUPABASE_SERVICE_ROLE_KEY` | yes | Server only; bypasses RLS. Never prefix with `NEXT_PUBLIC_` |
+| `NEXT_PUBLIC_SITE_URL` | prod | Public origin, no trailing slash. Used in emails and OAuth redirects |
+| `SMTP_MODE` | no | `console` (default) or `resend` |
+| `RESEND_API_KEY` | if resend | |
+| `EMAIL_FROM` | if resend | Verified sender, e.g. `build4good <hello@yourdomain>` |
+| `VERCEL_GIT_COMMIT_SHA` / `GIT_COMMIT_SHA` | no | Shown by `/api/health` |
+
+`supabase/.env` holds `SUPABASE_AUTH_GITHUB_CLIENT_ID` / `SUPABASE_AUTH_GITHUB_SECRET` for the local CLI.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser] --> P["proxy.ts<br/>refresh Supabase session,<br/>gate non-public paths"]
+  P --> R["React Server Components<br/>(read via anon key + user cookie)"]
+  R --> A["Server Actions<br/>(validate, authorize)"]
+  A --> RPC["Supabase RPC / queries"]
+  RPC --> DB[("Postgres<br/>RLS + triggers")]
+  R --> DB
+  A -. "service role only for<br/>magic-link generation" .-> AUTH[Supabase Auth Admin]
+  A --> D[Discord webhooks]
 ```
-NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<from supabase start output>
-SUPABASE_SERVICE_ROLE_KEY=<from supabase start output>
-SMTP_MODE=console
-RESEND_API_KEY=
-EMAIL_FROM=build4good <noreply@localhost>
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
+
+Reads happen in Server Components with the caller's session, so RLS decides what is visible. Mutations go through Server Actions, which validate input and call RPCs or tables guarded by RLS. The service-role key is used only server-side for magic-link generation.
+
+### Project lifecycle
+
+Generated from `ALLOWED_TRANSITIONS` in `lib/lifecycle.ts` (a unit test keeps it in sync with the SQL status check).
+
+```mermaid
+stateDiagram-v2
+  idea --> needs_repo: needs-repo
+  idea --> paused
+  idea --> archived
+  needs_repo --> idea
+  needs_repo --> active
+  needs_repo --> paused
+  needs_repo --> archived
+  active --> sponsored
+  active --> shipped
+  active --> paused
+  active --> archived
+  sponsored --> active
+  sponsored --> shipped
+  sponsored --> paused
+  sponsored --> archived
+  shipped --> active
+  shipped --> paused
+  shipped --> archived
+  paused --> idea
+  paused --> needs_repo
+  paused --> active
+  paused --> sponsored
+  paused --> archived
+  archived --> [*]
 ```
-
-`supabase/.env` (read by the Supabase CLI for `supabase/config.toml`):
-
-```
-SUPABASE_AUTH_GITHUB_CLIENT_ID=
-SUPABASE_AUTH_GITHUB_SECRET=
-```
-
-## Demo data
-
-`supabase db reset` runs `supabase/migrations/*` and `supabase/seed.sql`, which loads the 15 curated tags, two featured projects (Forest Greenness Monitor, Street Dog Feeding) with tags, comments (including suggestions) and upvotes, plus three demo users. The seeded `ada@build4good.local` account is an admin so `/admin/tags` is explorable locally.
-
-To promote your own account to admin, run this against the local database:
-
-```sql
-update public.users set is_admin = true where email = 'you@example.com';
-```
-
-## GitHub OAuth
-
-Create an OAuth app at https://github.com/settings/developers:
-
-- Homepage URL: `http://localhost:3000`
-- Authorization callback URL: `http://127.0.0.1:54321/auth/v1/callback`
-
-Then copy the Client ID and Secret into `supabase/.env` (see `supabase/.env.example`) and restart `supabase start`. The callback points at the local Supabase Auth service, which then hands the session back to `http://localhost:3000/auth/callback`.
-
-## SMTP mode
-
-- `console` (dev, default): the magic link is printed to the terminal that runs `npm run dev` — no external service needed.
-- `resend` (prod): the magic link is emailed via Resend; requires `RESEND_API_KEY`.
 
 ## Security model
 
-Every table has Row Level Security. Reads are public; writes require a session, and writes to a user's own rows are checked against `auth.uid()`. Only admins can manage tags or triage tag requests. Upvotes are unique per user per project at the database level.
+Summary: every table has RLS; reads are public except hidden content; writes need a session and are checked against `auth.uid()`; admin actions check `is_admin`. Full threat model and limitations: [docs/SECURITY.md](docs/SECURITY.md).
+
+## Testing and CI
+
+`npm test` runs unit tests in `tests/` covering the lifecycle matrix, slugify, `safeNext` open-redirect fuzzing, rate limiting, Discord webhook behavior, constants/SQL consistency, an RLS-coverage guard over `supabase/migrations/*.sql`, and the markdown-lite parser. GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, tests and build on Node 22; a manual `workflow_dispatch` job boots the Supabase stack. Dependabot updates npm and Actions weekly.
+
+## Deployment (Vercel + hosted Supabase + Resend)
+
+1. Create a Supabase project; link and push migrations: `supabase link --project-ref <ref> && supabase db push`. (Do not push `seed.sql` demo data to production.)
+2. Create a GitHub OAuth app. Callback URL: `https://<project-ref>.supabase.co/auth/v1/callback`. Enable the GitHub provider in Supabase Auth and paste the client ID/secret.
+3. Supabase Auth, URL configuration: Site URL `https://your-domain`; add Redirect URL `https://your-domain/auth/callback` (and your Vercel preview pattern if needed).
+4. Create a Resend API key and verify your sending domain.
+5. Import the repo into Vercel and set the env vars above (`SMTP_MODE=resend`, `NEXT_PUBLIC_SITE_URL=https://your-domain`).
+6. Promote your first admin in the SQL editor: `update public.users set is_admin = true where email = '...';`
+
+Note: the in-memory rate limiter is per serverless instance; see SECURITY.md for the upgrade path.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT. build4good is a non-commercial public-good project.
+MIT.

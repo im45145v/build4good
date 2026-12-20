@@ -1,7 +1,8 @@
 import type { NextRequest } from 'next/server';
-import { updateSession } from '@/lib/middleware';
+import { updateSession } from '@/lib/supabase/proxy';
 
-export async function middleware(request: NextRequest) {
+// Next.js 16: the `middleware` file convention was renamed to `proxy`.
+export async function proxy(request: NextRequest) {
   return await updateSession(request);
 }
 

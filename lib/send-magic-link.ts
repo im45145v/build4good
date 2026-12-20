@@ -2,6 +2,18 @@ import { createClient } from '@supabase/supabase-js';
 import { Resend } from 'resend';
 import { safeNext } from '@/lib/safe-next';
 
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Server-only: uses the service-role key. Never import from client components.
+// (`server-only` package is not installed; Next also forbids non-NEXT_PUBLIC
+// env access in the browser, so the key is undefined client-side.)
 export async function sendMagicLink(email: string, next?: string) {
   const nextPath = safeNext(next);
 
@@ -34,7 +46,7 @@ export async function sendMagicLink(email: string, next?: string) {
 
   if (!hashedToken) throw new Error('Could not generate a magic link.');
 
-  const link = `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback?token_hash=${encodeURIComponent(
+  const link = `${(process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/+$/, '')}/auth/callback?token_hash=${encodeURIComponent(
     hashedToken
   )}&type=${encodeURIComponent(type)}&next=${encodeURIComponent(nextPath)}`;
 
@@ -44,7 +56,7 @@ export async function sendMagicLink(email: string, next?: string) {
       from: process.env.EMAIL_FROM!,
       to: email,
       subject: 'Sign in to build4good',
-      html: `<p>Click the link below to sign in to build4good:</p><p><a href="${link}">Sign in</a></p>`,
+      html: `<p>Click the link below to sign in to build4good:</p><p><a href="${escapeHtml(link)}">Sign in</a></p>`,
     });
     if (sendError) throw new Error(sendError.message);
   } else {

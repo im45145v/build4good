@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { Mail } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/safe-next';
 import { sendMagicLink } from '@/lib/send-magic-link';
+import { guardMagicLink } from '@/lib/magic-link-guard';
 import { Logo } from '@/components/logo';
 import { GitHubIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -17,6 +19,24 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 
+const ERROR_MESSAGES: Record<string, string> = {
+  oauth: 'GitHub sign-in was cancelled or failed. Please try again.',
+  exchange: 'That sign-in attempt expired. Please try again.',
+  link: 'That magic link is invalid or has expired. Request a new one.',
+  missing: 'The sign-in link was incomplete. Please try again.',
+  rate: 'Too many sign-in emails requested. Please wait a few minutes.',
+  invalid: 'Enter a valid email address.',
+};
+
+async function siteUrl() {
+  const env = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (env) return env.replace(/\/+$/, '');
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host');
+  const proto = h.get('x-forwarded-proto') ?? 'http';
+  return `${proto}://${host}`;
+}
+
 async function handleGitHubLogin(formData: FormData) {
   'use server';
   const next = safeNext(formData.get('next'));
@@ -24,26 +44,44 @@ async function handleGitHubLogin(formData: FormData) {
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'github',
     options: {
-      redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback?next=${encodeURIComponent(next)}`,
+      redirectTo: `${await siteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });
-  if (error) throw error;
+  if (error) redirect('/login?error=oauth');
   return redirect(data.url);
 }
 
 async function handleMagicLink(formData: FormData) {
   'use server';
-  const email = formData.get('email') as string;
   const next = safeNext(formData.get('next'));
-  await sendMagicLink(email, next);
+  const guard = guardMagicLink(
+    { email: formData.get('email'), website: formData.get('website') },
+    await headers()
+  );
+  const back = (q: string) =>
+    `/login?${q}${next !== '/' ? `&next=${encodeURIComponent(next)}` : ''}`;
+
+  if (!guard.ok) {
+    if (guard.reason === 'honeypot') return redirect(back('sent=1')); // bot: pretend
+    return redirect(back(`error=${guard.reason === 'rate' ? 'rate' : 'invalid'}`));
+  }
+
+  try {
+    await sendMagicLink(guard.email, next);
+  } catch (error) {
+    // Uniform response: don't reveal whether the account exists.
+    console.error('[build4good] magic link failed:', (error as Error).message);
+  }
+  redirect(back('sent=1'));
 }
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; sent?: string }>;
 }) {
-  const { next } = await searchParams;
+  const { next, error, sent } = await searchParams;
+  const errorMessage = error ? (ERROR_MESSAGES[error] ?? 'Something went wrong. Please try again.') : null;
   const target = safeNext(next);
 
   const supabase = await createClient();
@@ -76,6 +114,16 @@ export default async function LoginPage({
             <CardDescription>Continue with GitHub or an email link.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
+            {errorMessage && (
+              <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {errorMessage}
+              </p>
+            )}
+            {sent && !errorMessage && (
+              <p role="status" className="rounded-lg bg-primary/10 px-3 py-2 text-sm">
+                If that address is valid, a sign-in link is on its way.
+              </p>
+            )}
             <form action={handleGitHubLogin}>
               <input type="hidden" name="next" value={target} />
               <Button type="submit" size="lg" className="h-10 w-full gap-2">
@@ -92,6 +140,11 @@ export default async function LoginPage({
 
             <form action={handleMagicLink} className="flex flex-col gap-2">
               <input type="hidden" name="next" value={target} />
+              {/* Honeypot: hidden from humans, bots fill it. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+                <label htmlFor="website">Website</label>
+                <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+              </div>
               <Label htmlFor="email">Email address</Label>
               <Input
                 id="email"
@@ -99,6 +152,7 @@ export default async function LoginPage({
                 type="email"
                 placeholder="you@example.com"
                 autoComplete="email"
+                maxLength={254}
                 required
               />
               <Button

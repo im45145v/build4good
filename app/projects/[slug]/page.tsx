@@ -1,20 +1,36 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ExternalLink, MessageSquare } from 'lucide-react';
+import { ExternalLink, HandHeart, MessageSquare } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import {
-  REPO_UPVOTE_THRESHOLD,
-  STATUS_LABELS,
-  type ProjectStatus,
-} from '@/lib/constants';
 import TagBadge from '@/components/tag-badge';
 import UpvoteButton from '@/components/upvote-button';
 import CommentList, { type CommentData } from '@/components/comment-list';
 import CommentForm from '@/components/comment-form';
 import FlagButton from '@/components/flag-button';
+import MarkdownLite from '@/components/project/markdown-lite';
+import { StatusBadge, StatusStepper } from '@/components/project/status';
+import ManagePanel from '@/components/project/manage-panel';
+import FactSheet from '@/components/project/fact-sheet';
+import Team, {
+  type TeamMember,
+  type TeamRole,
+} from '@/components/project/team';
+import ActivityTimeline from '@/components/project/activity-timeline';
+import type { ActivityEntry } from '@/components/project/activity-describe';
+import WebhookSettings from '@/components/project/webhook-settings';
+import ContinueBanner from '@/components/project/continue-banner';
+import ShareButton from '@/components/project/share-button';
 
 type Params = Promise<{ slug: string }>;
+type SearchParams = Promise<{ comment_error?: string }>;
+
+const COMMENT_ERRORS: Record<string, string> = {
+  empty: 'Write something before posting.',
+  too_long: 'That comment is too long (5000 characters max).',
+  rate_limited: 'Slow down — try again later.',
+  failed: 'Could not post your comment. Please try again.',
+};
 
 type ProjectTagRow = { tags: { slug: string; label: string } | null };
 
@@ -26,11 +42,13 @@ type ProjectDetail = {
   body: string | null;
   status: string;
   help_needed: string[] | null;
+  features: string[] | null;
+  tech_stack: string[] | null;
   existing_repo_url: string | null;
   discord_channel_request: string | null;
   upvote_count: number;
   created_at: string;
-  proposer: { name: string | null; github_username: string | null } | null;
+  proposer: TeamMember | null;
   project_tags: ProjectTagRow[] | null;
 };
 
@@ -56,18 +74,35 @@ export async function generateMetadata({
       title: project.title,
       description: project.summary,
       type: 'article',
+      images: [`/projects/${slug}/opengraph-image`],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: project.title,
+      description: project.summary,
+      images: [`/projects/${slug}/opengraph-image`],
     },
   };
 }
 
-export default async function ProjectPage({ params }: { params: Params }) {
+export default async function ProjectPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
+  const { comment_error: commentErrorKey } = await searchParams;
+  const commentError = commentErrorKey
+    ? COMMENT_ERRORS[commentErrorKey]
+    : undefined;
   const { slug } = await params;
   const supabase = await createClient();
 
   const { data: projectData } = await supabase
     .from('projects')
     .select(
-      'id, slug, title, summary, body, status, help_needed, existing_repo_url, discord_channel_request, upvote_count, created_at, proposer:users!projects_proposer_id_fkey(name, github_username), project_tags(tags(slug, label))'
+      'id, slug, title, summary, body, status, help_needed, features, tech_stack, existing_repo_url, discord_channel_request, upvote_count, created_at, proposer:users!projects_proposer_id_fkey(id, name, github_username, avatar_url), project_tags(tags(slug, label))'
     )
     .eq('slug', slug)
     .maybeSingle();
@@ -80,43 +115,98 @@ export default async function ProjectPage({ params }: { params: Params }) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  let upvoted = false;
-  if (user) {
-    const { data: existing } = await supabase
-      .from('upvotes')
-      .select('project_id')
+  // Comments: try with hidden_at (moderation column may not be migrated yet).
+  const commentSelect = (hidden: boolean) =>
+    supabase
+      .from('comments')
+      .select(
+        `id, body, is_suggestion, created_at, ${hidden ? 'hidden_at, ' : ''}author:users(name, github_username)`
+      )
       .eq('project_id', project.id)
-      .eq('user_id', user.id)
-      .maybeSingle();
-    upvoted = Boolean(existing);
+      .order('created_at', { ascending: false });
+
+  const [
+    upvoteRes,
+    canManageRes,
+    canEditRes,
+    commentsRes,
+    rolesRes,
+    activityRes,
+  ] = await Promise.all([
+    user
+      ? supabase
+          .from('upvotes')
+          .select('project_id')
+          .eq('project_id', project.id)
+          .eq('user_id', user.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    user
+      ? supabase.rpc('can_manage_project', { p_project_id: project.id })
+      : Promise.resolve({ data: false }),
+    user
+      ? supabase.rpc('can_edit_factsheet', { p_project_id: project.id })
+      : Promise.resolve({ data: false }),
+    commentSelect(true),
+    supabase
+      .from('project_roles')
+      .select(
+        'role, user:users!project_roles_user_id_fkey(id, name, github_username, avatar_url)'
+      )
+      .eq('project_id', project.id)
+      .order('granted_at'),
+    supabase
+      .from('activity_log')
+      .select(
+        'id, action, meta, created_at, actor:users!activity_log_actor_id_fkey(name, github_username)'
+      )
+      .eq('project_id', project.id)
+      .order('created_at', { ascending: false })
+      .limit(30),
+  ]);
+
+  let commentRows: unknown = commentsRes.data;
+  if (commentsRes.error) {
+    const fallback = await commentSelect(false);
+    commentRows = fallback.data;
   }
 
-  const { data: commentRows } = await supabase
-    .from('comments')
-    .select('id, body, is_suggestion, created_at, author:users(name, github_username)')
-    .eq('project_id', project.id)
-    .order('created_at', { ascending: false });
-
+  const upvoted = Boolean(upvoteRes.data);
+  const canManage = canManageRes.data === true;
+  const canEdit = canEditRes.data === true;
   const comments = (commentRows ?? []) as unknown as CommentData[];
+  const roles = (rolesRes.data ?? []) as unknown as TeamRole[];
+  const activity = (activityRes.data ?? []) as unknown as ActivityEntry[];
+
+  const userNames: Record<string, string> = {};
+  for (const r of roles) {
+    if (r.user) userNames[r.user.id] = r.user.name ?? r.user.github_username ?? 'someone';
+  }
+  if (project.proposer)
+    userNames[project.proposer.id] =
+      project.proposer.name ?? project.proposer.github_username ?? 'someone';
+
   const tags = (project.project_tags ?? [])
     .map((row) => row.tags)
     .filter((tag): tag is { slug: string; label: string } => Boolean(tag));
 
-  const progress = Math.min(project.upvote_count, REPO_UPVOTE_THRESHOLD);
-  const statusLabel =
-    STATUS_LABELS[project.status as ProjectStatus] ?? project.status;
-  const proposerName =
-    project.proposer?.name ?? project.proposer?.github_username ?? 'build4good';
   const nextPath = `/projects/${project.slug}`;
+  const archived = project.status === 'archived';
+  const helpNeeded = project.help_needed ?? [];
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-12">
+      {archived && (
+        <ContinueBanner
+          projectId={project.id}
+          signedIn={Boolean(user)}
+          nextPath={nextPath}
+        />
+      )}
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-full border border-border/70 px-2.5 py-0.5 text-xs text-muted-foreground">
-              {statusLabel}
-            </span>
+            <StatusBadge status={project.status} />
             {tags.map((tag) => (
               <TagBadge key={tag.slug} slug={tag.slug} label={tag.label} />
             ))}
@@ -130,11 +220,23 @@ export default async function ProjectPage({ params }: { params: Params }) {
             {project.summary}
           </p>
 
+          <StatusStepper status={project.status} />
+
           {project.body && (
-            <div className="mt-8 whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">
-              {project.body}
-            </div>
+            <MarkdownLite
+              text={project.body}
+              className="mt-8 space-y-3 text-[15px] leading-relaxed text-foreground/90"
+            />
           )}
+
+          <FactSheet
+            projectId={project.id}
+            features={project.features ?? []}
+            techStack={project.tech_stack ?? []}
+            canEdit={canEdit}
+          />
+
+          {canManage && <WebhookSettings projectId={project.id} />}
 
           <section id="comments" className="mt-12 scroll-mt-24">
             <h2 className="flex items-center gap-2 font-heading text-xl font-semibold">
@@ -147,7 +249,14 @@ export default async function ProjectPage({ params }: { params: Params }) {
 
             <div className="mt-5">
               {user ? (
+                <>
+                {commentError && (
+                  <p role="alert" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+                    {commentError}
+                  </p>
+                )}
                 <CommentForm projectId={project.id} slug={project.slug} />
+                </>
               ) : (
                 <p className="rounded-xl border border-border/70 bg-card/40 px-4 py-3 text-sm text-muted-foreground">
                   <Link
@@ -165,9 +274,15 @@ export default async function ProjectPage({ params }: { params: Params }) {
               <CommentList comments={comments} />
             </div>
           </section>
+
+          <ActivityTimeline entries={activity} userNames={userNames} />
         </div>
 
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+          {canManage && (
+            <ManagePanel projectId={project.id} status={project.status} />
+          )}
+
           <div className="rounded-2xl border border-border/70 bg-card/50 p-5">
             <UpvoteButton
               projectId={project.id}
@@ -176,27 +291,13 @@ export default async function ProjectPage({ params }: { params: Params }) {
               nextPath={nextPath}
             />
 
-            <div className="mt-4">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{
-                    width: `${(progress / REPO_UPVOTE_THRESHOLD) * 100}%`,
-                  }}
-                />
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {progress}/{REPO_UPVOTE_THRESHOLD} upvotes to open a repo
-              </p>
-            </div>
-
-            {project.help_needed && project.help_needed.length > 0 && (
+            {helpNeeded.length > 0 && (
               <div className="mt-6">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   Help needed
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {project.help_needed.map((item: string) => (
+                  {helpNeeded.map((item) => (
                     <span
                       key={item}
                       className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-secondary-foreground"
@@ -205,6 +306,13 @@ export default async function ProjectPage({ params }: { params: Params }) {
                     </span>
                   ))}
                 </div>
+                <a
+                  href="#comments"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-primary/20"
+                >
+                  <HandHeart className="size-4" />
+                  Looking for contributors
+                </a>
               </div>
             )}
 
@@ -212,7 +320,7 @@ export default async function ProjectPage({ params }: { params: Params }) {
               <a
                 href={project.existing_repo_url}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="mt-6 inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
               >
                 <ExternalLink className="size-4" />
@@ -220,14 +328,15 @@ export default async function ProjectPage({ params }: { params: Params }) {
               </a>
             )}
 
-            <div className="mt-6 border-t border-border/70 pt-4 text-xs text-muted-foreground">
-              <p>
-                Proposed by{' '}
-                <span className="text-foreground">{proposerName}</span>
-              </p>
-            </div>
+            <Team
+              projectId={project.id}
+              proposer={project.proposer}
+              roles={roles}
+              canManage={canManage}
+            />
 
-            <div className="mt-4">
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <ShareButton title={project.title} />
               <FlagButton itemType="project" itemId={project.id} />
             </div>
           </div>

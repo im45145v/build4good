@@ -2,15 +2,13 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { safeNext } from '@/lib/safe-next';
 
+// Everything is public unless listed here. Pages also guard themselves
+// (/admin checks is_admin, /me redirects), this is the first line of defence.
+const PROTECTED_PREFIXES = ['/me', '/admin'];
+
 function isPublic(pathname: string) {
-  return (
-    pathname === '/' ||
-    pathname.startsWith('/login') ||
-    pathname.startsWith('/auth') ||
-    pathname.startsWith('/api') ||
-    pathname.startsWith('/projects') ||
-    pathname.startsWith('/_next') ||
-    pathname === '/favicon.ico'
+  return !PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
 }
 
@@ -38,6 +36,10 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
+  // NOTE: always call getUser() — even for public paths. Server Components
+  // cannot write cookies, so this proxy is the only place an expired access
+  // token is refreshed (and the rotated refresh token persisted). Skipping it
+  // for "pure public" GETs would leave stale sessions that fail intermittently.
   const {
     data: { user },
   } = await supabase.auth.getUser();

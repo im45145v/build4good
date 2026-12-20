@@ -3,27 +3,48 @@ import { safeNext } from '@/lib/safe-next';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
 
-export async function GET(request: NextRequest) {
-  const requestUrl = new URL(request.url);
-  const code = requestUrl.searchParams.get('code');
-  const tokenHash = requestUrl.searchParams.get('token_hash');
-  const type = requestUrl.searchParams.get('type') as EmailOtpType | null;
-  const next = safeNext(requestUrl.searchParams.get('next'));
+function siteOrigin(request: NextRequest) {
+  const env = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (env) {
+    try {
+      return new URL(env).origin;
+    } catch {
+      // fall through to the request origin
+    }
+  }
+  return request.nextUrl.origin;
+}
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+export async function GET(request: NextRequest) {
+  const params = request.nextUrl.searchParams;
+  const code = params.get('code');
+  const tokenHash = params.get('token_hash');
+  const type = params.get('type') as EmailOtpType | null;
+  const next = safeNext(params.get('next'));
+  const origin = siteOrigin(request);
+
+  const fail = (reason: string) => {
+    const url = new URL('/login', origin);
+    url.searchParams.set('error', reason);
+    if (next !== '/') url.searchParams.set('next', next);
+    return NextResponse.redirect(url);
+  };
+
+  // Provider-side failure (e.g. user denied GitHub access).
+  if (params.get('error')) return fail('oauth');
 
   const supabase = await createClient();
 
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) return NextResponse.redirect(`${siteUrl}/login`);
+    if (error) return fail('exchange');
   } else if (tokenHash && type) {
-    const { error } = await supabase.auth.verifyOtp({
-      type,
-      token_hash: tokenHash,
-    });
-    if (error) return NextResponse.redirect(`${siteUrl}/login`);
+    const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+    if (error) return fail('link');
+  } else {
+    return fail('missing');
   }
 
-  return NextResponse.redirect(`${siteUrl}${next}`);
+  // `next` is a validated relative path, so the origin can't be overridden.
+  return NextResponse.redirect(new URL(next, origin));
 }

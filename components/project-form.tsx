@@ -1,7 +1,7 @@
 'use client';
 
-import { useActionState, useState, useTransition } from 'react';
-import { Check, Plus, Send, X } from 'lucide-react';
+import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
+import { Check, Clock, History, Plus, Send, X } from 'lucide-react';
 import { cn } from 'cn';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,6 +12,18 @@ import {
   type ActionState,
 } from '@/lib/actions/projects';
 import { MAX_PROJECT_TAGS, type CuratedTag } from '@/lib/tags';
+
+const DRAFT_KEY = 'b4g:draft:new-project';
+const BODY_MAX = 5000;
+const TITLE_MAX = 120;
+
+type Draft = {
+  title: string;
+  summary: string;
+  body: string;
+  tags: string[];
+  help: string[];
+};
 
 const textareaClass =
   'w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring';
@@ -27,10 +39,75 @@ export default function ProjectForm({ tags }: { tags: CuratedTag[] }) {
   const [helpDraft, setHelpDraft] = useState('');
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
+  const [body, setBody] = useState('');
+  const [pendingDraft, setPendingDraft] = useState<Draft | null>(null);
+  const hydrated = useRef(false);
 
   const [tagLabel, setTagLabel] = useState('');
   const [tagMessage, setTagMessage] = useState('');
   const [tagPending, startTagRequest] = useTransition();
+
+  // Look for a saved draft once on mount; offer to restore it.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const draft = JSON.parse(raw) as Draft;
+        if (draft.title || draft.summary || draft.body)
+          setPendingDraft(draft); // eslint-disable-line react-hooks/set-state-in-effect
+      }
+    } catch {
+      /* ignore corrupt draft */
+    }
+    hydrated.current = true;
+  }, []);
+
+  // Debounced autosave (skipped while a draft restore prompt is showing).
+  useEffect(() => {
+    if (!hydrated.current || pendingDraft || pending) return;
+    const handle = window.setTimeout(() => {
+      try {
+        if (!title && !summary && !body) {
+          window.localStorage.removeItem(DRAFT_KEY);
+          return;
+        }
+        const draft: Draft = {
+          title,
+          summary,
+          body,
+          tags: selectedTags,
+          help: helpNeeded,
+        };
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      } catch {
+        /* storage unavailable */
+      }
+    }, 600);
+    return () => window.clearTimeout(handle);
+  }, [title, summary, body, selectedTags, helpNeeded, pendingDraft, pending, state]);
+
+  function restoreDraft() {
+    if (!pendingDraft) return;
+    setTitle(pendingDraft.title ?? '');
+    setSummary(pendingDraft.summary ?? '');
+    setBody(pendingDraft.body ?? '');
+    setSelectedTags(
+      Array.isArray(pendingDraft.tags)
+        ? pendingDraft.tags.slice(0, MAX_PROJECT_TAGS)
+        : []
+    );
+    setHelpNeeded(Array.isArray(pendingDraft.help) ? pendingDraft.help : []);
+    setPendingDraft(null);
+  }
+
+  function discardDraft() {
+    try {
+      window.localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* ignore */
+    }
+    setPendingDraft(null);
+  }
 
   function toggleTag(slug: string) {
     setSelectedTags((current) => {
@@ -66,9 +143,61 @@ export default function ProjectForm({ tags }: { tags: CuratedTag[] }) {
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <form action={formAction} className="flex flex-col gap-6">
+      <form
+        action={formAction}
+        onSubmit={() => {
+          // Posting succeeds with a redirect; on failure the autosave effect
+          // re-saves the draft when the error state arrives.
+          try {
+            window.localStorage.removeItem(DRAFT_KEY);
+          } catch {
+            /* ignore */
+          }
+        }}
+        className="flex flex-col gap-6"
+      >
+        {pendingDraft && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+          >
+            <span className="inline-flex items-center gap-2">
+              <History className="size-4 text-primary" />
+              You have an unfinished draft
+              {pendingDraft.title ? `: “${pendingDraft.title}”` : ''}.
+            </span>
+            <span className="flex gap-2">
+              <button
+                type="button"
+                onClick={restoreDraft}
+                className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/80"
+              >
+                Restore
+              </button>
+              <button
+                type="button"
+                onClick={discardDraft}
+                className="rounded-md px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground"
+              >
+                Discard
+              </button>
+            </span>
+          </div>
+        )}
         <div className="flex flex-col gap-2">
-          <Label htmlFor="title">Title</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="title">Title</Label>
+            <span
+              className={cn(
+                'text-xs',
+                title.length > TITLE_MAX
+                  ? 'text-destructive'
+                  : 'text-muted-foreground'
+              )}
+            >
+              {title.length}/{TITLE_MAX}
+            </span>
+          </div>
           <Input
             id="title"
             name="title"
@@ -107,13 +236,27 @@ export default function ProjectForm({ tags }: { tags: CuratedTag[] }) {
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor="body">Details</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="body">Details</Label>
+            <span
+              className={cn(
+                'text-xs',
+                body.length > BODY_MAX
+                  ? 'text-destructive'
+                  : 'text-muted-foreground'
+              )}
+            >
+              {body.length}/{BODY_MAX}
+            </span>
+          </div>
           <textarea
             id="body"
             name="body"
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
             rows={7}
             className={textareaClass}
-            placeholder="Context, constraints, prior art, what you have already tried…"
+            placeholder="Context, constraints, prior art… Supports **bold**, *italic*, `code` and - lists."
           />
         </div>
 
@@ -250,11 +393,28 @@ export default function ProjectForm({ tags }: { tags: CuratedTag[] }) {
           </div>
         </div>
 
-        {state?.error && (
-          <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {state.error}
-          </p>
-        )}
+        {state?.error &&
+          (/^slow down/i.test(state.error) ? (
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200"
+            >
+              <Clock className="mt-0.5 size-4 shrink-0" />
+              <span>
+                {state.error}{' '}
+                <span className="opacity-80">
+                  Your draft is saved — you can try again in a moment.
+                </span>
+              </span>
+            </p>
+          ) : (
+            <p
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {state.error}
+            </p>
+          ))}
 
         <div>
           <button

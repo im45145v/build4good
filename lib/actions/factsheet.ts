@@ -2,12 +2,18 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { LIMITS } from '@/lib/constants';
 import type { ActionState } from '@/lib/actions/projects';
+import { friendlyError, UUID_PATTERN } from '@/lib/actions/errors';
 
 function normalize(values: string[]): string[] {
   return Array.from(
-    new Set(values.map((value) => value.trim()).filter(Boolean))
-  ).slice(0, 40);
+    new Set(
+      (Array.isArray(values) ? values : [])
+        .map((value) => String(value ?? '').trim())
+        .filter(Boolean)
+    )
+  );
 }
 
 export async function updateFactSheet(input: {
@@ -20,6 +26,7 @@ export async function updateFactSheet(input: {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: 'AUTH_REQUIRED' };
+  if (!UUID_PATTERN.test(input.projectId)) return { error: 'Project not found.' };
 
   const { data: canEdit } = await supabase.rpc('can_edit_factsheet', {
     p_project_id: input.projectId,
@@ -35,6 +42,19 @@ export async function updateFactSheet(input: {
 
   const features = normalize(input.features);
   const techStack = normalize(input.techStack);
+
+  for (const [name, list] of [
+    ['Features', features],
+    ['Tech stack', techStack],
+  ] as const) {
+    if (list.length > LIMITS.LIST_MAX_ITEMS)
+      return { error: `${name}: at most ${LIMITS.LIST_MAX_ITEMS} items.` };
+    if (list.some((item) => item.length > LIMITS.LIST_ITEM_MAX))
+      return {
+        error: `${name}: each item must be ${LIMITS.LIST_ITEM_MAX} characters or fewer.`,
+      };
+  }
+
   const oldFeatures = (project.features ?? []) as string[];
   const oldTech = (project.tech_stack ?? []) as string[];
 
@@ -46,36 +66,13 @@ export async function updateFactSheet(input: {
     return { ok: true, message: 'Nothing to save.' };
   }
 
+  // Fact editors may change only features / tech_stack (guard trigger); the
+  // 'fact_sheet_updated' activity rows are written by the database.
   const { error } = await supabase
     .from('projects')
-    .update({
-      features,
-      tech_stack: techStack,
-      updated_at: new Date().toISOString(),
-    })
+    .update({ features, tech_stack: techStack })
     .eq('id', project.id);
-  if (error) return { error: error.message };
-
-  const entries: Record<string, unknown>[] = [];
-  if (featuresChanged) {
-    entries.push({
-      project_id: project.id,
-      actor_id: user.id,
-      action: 'fact_sheet_updated',
-      meta: { field: 'features', old: oldFeatures, new: features },
-    });
-  }
-  if (techChanged) {
-    entries.push({
-      project_id: project.id,
-      actor_id: user.id,
-      action: 'fact_sheet_updated',
-      meta: { field: 'tech_stack', old: oldTech, new: techStack },
-    });
-  }
-  if (entries.length > 0) {
-    await supabase.from('activity_log').insert(entries);
-  }
+  if (error) return { error: friendlyError(error) };
 
   revalidatePath(`/projects/${project.slug}`);
   return { ok: true, message: 'Fact sheet saved.' };

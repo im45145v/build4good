@@ -3,11 +3,19 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { after } from 'next/server';
 import { slugify, MAX_PROJECT_TAGS } from '@/lib/tags';
+import { LIMITS, REPO_UPVOTE_THRESHOLD } from '@/lib/constants';
+import { postToDiscord } from '@/lib/discord';
+import { getProjectWebhookInternal } from '@/lib/supabase/admin';
+import {
+  friendlyError,
+  isHttpUrl,
+  isRateLimited,
+  UUID_PATTERN,
+} from '@/lib/actions/errors';
 
 export type ActionState = { ok?: boolean; error?: string; message?: string };
-
-type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 async function requireUser(nextPath: string) {
   const supabase = await createClient();
@@ -33,24 +41,11 @@ async function requireAdmin() {
   return supabase;
 }
 
-async function uniqueSlug(supabase: Supabase, title: string) {
-  const root = slugify(title) || 'project';
-  const { data } = await supabase
-    .from('projects')
-    .select('slug')
-    .like('slug', `${root}%`);
-  const taken = new Set((data ?? []).map((row) => row.slug));
-  if (!taken.has(root)) return root;
-  let n = 2;
-  while (taken.has(`${root}-${n}`)) n += 1;
-  return `${root}-${n}`;
-}
-
 export async function createProject(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const { supabase, user } = await requireUser('/projects/new');
+  const { supabase } = await requireUser('/projects/new');
 
   const title = String(formData.get('title') ?? '').trim();
   const summary = String(formData.get('summary') ?? '').trim();
@@ -73,60 +68,49 @@ export async function createProject(
   );
 
   if (!title) return { error: 'Please add a title.' };
+  if (title.length < LIMITS.TITLE_MIN || title.length > LIMITS.TITLE_MAX)
+    return {
+      error: `Title must be ${LIMITS.TITLE_MIN}–${LIMITS.TITLE_MAX} characters.`,
+    };
   if (!summary) return { error: 'Please add a summary.' };
-  if (summary.length > 500)
-    return { error: 'Summary must be 500 characters or fewer.' };
-  if (existingRepoUrl && !/^https?:\/\//i.test(existingRepoUrl))
-    return { error: 'Repo URL must start with http:// or https://.' };
-
-  const { data: validTags } = await supabase
-    .from('tags')
-    .select('id, slug')
-    .eq('is_curated', true)
-    .in('slug', requestedTags);
-
-  const slug = await uniqueSlug(supabase, title);
-
-  const { data: project, error } = await supabase
-    .from('projects')
-    .insert({
-      slug,
-      title,
-      summary,
-      body,
-      help_needed: helpNeeded,
-      existing_repo_url: existingRepoUrl || null,
-      discord_channel_request: discordRequest || null,
-      proposer_id: user.id,
-      status: 'idea',
-    })
-    .select('id, slug')
-    .single();
-
-  if (error) return { error: error.message };
-
-  if (validTags && validTags.length > 0) {
-    await supabase.from('project_tags').insert(
-      validTags.map((tag) => ({ project_id: project.id, tag_id: tag.id }))
-    );
+  if (summary.length > LIMITS.SUMMARY_MAX)
+    return { error: `Summary must be ${LIMITS.SUMMARY_MAX} characters or fewer.` };
+  if (body.length > LIMITS.BODY_MAX)
+    return { error: `Description must be ${LIMITS.BODY_MAX} characters or fewer.` };
+  if (helpNeeded.length > LIMITS.HELP_NEEDED_MAX_ITEMS)
+    return {
+      error: `List at most ${LIMITS.HELP_NEEDED_MAX_ITEMS} kinds of help.`,
+    };
+  if (helpNeeded.some((item) => item.length > LIMITS.HELP_NEEDED_ITEM_MAX))
+    return {
+      error: `Each kind of help must be ${LIMITS.HELP_NEEDED_ITEM_MAX} characters or fewer.`,
+    };
+  if (existingRepoUrl) {
+    if (existingRepoUrl.length > LIMITS.REPO_URL_MAX || !isHttpUrl(existingRepoUrl))
+      return { error: 'Repo URL must be a valid http:// or https:// link.' };
   }
+  if (discordRequest.length > LIMITS.DISCORD_REQUEST_MAX)
+    return {
+      error: `Discord channel request must be ${LIMITS.DISCORD_REQUEST_MAX} characters or fewer.`,
+    };
 
-  await supabase.from('project_roles').insert({
-    project_id: project.id,
-    user_id: user.id,
-    granted_by: user.id,
-    role: 'maintainer',
+  // One transaction in the database: project + tags + maintainer role + log.
+  // Slug collisions are retried inside the function.
+  const { data: slug, error } = await supabase.rpc('create_project', {
+    p_title: title,
+    p_summary: summary,
+    p_body: body,
+    p_slug: slugify(title) || 'project',
+    p_help_needed: helpNeeded,
+    p_existing_repo_url: existingRepoUrl || null,
+    p_discord_channel_request: discordRequest || null,
+    p_tag_slugs: requestedTags,
   });
 
-  await supabase.from('activity_log').insert({
-    project_id: project.id,
-    actor_id: user.id,
-    action: 'project_created',
-    meta: { status: 'idea' },
-  });
+  if (error || !slug) return { error: friendlyError(error) };
 
   revalidatePath('/');
-  redirect(`/projects/${project.slug}`);
+  redirect(`/projects/${slug}`);
 }
 
 export async function toggleUpvote(projectId: string) {
@@ -136,60 +120,81 @@ export async function toggleUpvote(projectId: string) {
   } = await supabase.auth.getUser();
 
   if (!user) return { error: 'AUTH_REQUIRED' as const };
+  if (!UUID_PATTERN.test(projectId)) return { error: 'Project not found.' };
 
-  const { data: existing } = await supabase
-    .from('upvotes')
-    .select('project_id')
-    .eq('project_id', projectId)
-    .eq('user_id', user.id)
-    .maybeSingle();
+  // Atomic and idempotent in the database (insert-or-delete + count + auto-promote).
+  const { data, error } = await supabase.rpc('toggle_upvote', {
+    p_project_id: projectId,
+  });
+  const row = Array.isArray(data) ? data[0] : data;
+  if (error || !row) return { error: friendlyError(error) };
 
-  if (existing) {
-    const { error } = await supabase
-      .from('upvotes')
-      .delete()
-      .eq('project_id', projectId)
-      .eq('user_id', user.id);
-    if (error) return { error: error.message };
-  } else {
-    const { error } = await supabase
-      .from('upvotes')
-      .insert({ project_id: projectId, user_id: user.id });
-    if (error) return { error: error.message };
+  const promoted = Boolean(row.promoted);
+  if (promoted) {
+    // The DB trigger already moved the project to "needs-repo" and logged
+    // 'auto_promoted'. Announce it on Discord using the service-role webhook
+    // lookup (clients cannot read the webhook), after the response is sent.
+    after(async () => {
+      try {
+        const { data: project } = await supabase
+          .from('projects')
+          .select('title')
+          .eq('id', projectId)
+          .maybeSingle();
+        const webhook = await getProjectWebhookInternal(projectId);
+        await postToDiscord(webhook, {
+          content: `**${project?.title ?? 'A project'}** reached ${REPO_UPVOTE_THRESHOLD} upvotes and now needs a repo!`,
+        });
+      } catch (error) {
+        console.error('[build4good] promotion notice failed:', (error as Error).message);
+      }
+    });
+    revalidatePath('/projects/[slug]', 'page');
   }
-
-  const { data: project } = await supabase
-    .from('projects')
-    .select('upvote_count')
-    .eq('id', projectId)
-    .single();
 
   revalidatePath('/');
   return {
-    upvoted: !existing,
-    count: project?.upvote_count ?? 0,
+    upvoted: Boolean(row.upvoted),
+    count: Number(row.count ?? 0),
+    promoted,
   };
 }
 
 export async function addComment(formData: FormData): Promise<void> {
-  const slug = String(formData.get('slug') ?? '');
-  const { supabase, user } = await requireUser(`/projects/${slug}`);
+  const requestedSlug = String(formData.get('slug') ?? '');
+  const { supabase, user } = await requireUser(`/projects/${requestedSlug}`);
 
   const projectId = String(formData.get('project_id') ?? '');
   const body = String(formData.get('body') ?? '').trim();
   const isSuggestion = formData.get('is_suggestion') === 'on';
 
-  if (projectId && body) {
-    await supabase.from('comments').insert({
+  // Use the stored slug for redirects, not the client-supplied one.
+  const { data: project } = UUID_PATTERN.test(projectId)
+    ? await supabase.from('projects').select('slug').eq('id', projectId).maybeSingle()
+    : { data: null };
+  if (!project) redirect('/');
+  const slug = project.slug;
+
+  let failure: string | null = null;
+  if (!body) failure = 'empty';
+  else if (body.length > LIMITS.COMMENT_MAX) failure = 'too_long';
+  else {
+    const { error } = await supabase.from('comments').insert({
       project_id: projectId,
       user_id: user.id,
       body,
       is_suggestion: isSuggestion,
     });
-    revalidatePath(`/projects/${slug}`);
-    revalidatePath('/');
+    if (error) failure = isRateLimited(error) ? 'rate_limited' : 'failed';
   }
 
+  if (failure) {
+    // Surface via ?comment_error=empty|too_long|rate_limited|failed
+    redirect(`/projects/${slug}?comment_error=${failure}#comments`);
+  }
+
+  revalidatePath(`/projects/${slug}`);
+  revalidatePath('/');
   redirect(`/projects/${slug}#comments`);
 }
 
@@ -204,7 +209,15 @@ export async function flagItem(input: {
   } = await supabase.auth.getUser();
   if (!user) return { error: 'AUTH_REQUIRED' };
 
+  if (input.itemType !== 'project' && input.itemType !== 'comment')
+    return { error: 'Unknown item type.' };
+  if (!UUID_PATTERN.test(input.itemId)) return { error: 'Item not found.' };
+
   const reason = input.reason?.trim() || 'Needs moderator review';
+  if (reason.length > LIMITS.FLAG_REASON_MAX)
+    return {
+      error: `Reason must be ${LIMITS.FLAG_REASON_MAX} characters or fewer.`,
+    };
 
   const { error } = await supabase.from('flags').insert({
     item_type: input.itemType,
@@ -213,7 +226,12 @@ export async function flagItem(input: {
     reason,
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    if (error.code === '23505')
+      return { error: 'You already reported this — thanks, we have it.' };
+    if (error.code === 'NF001') return { error: 'That item no longer exists.' };
+    return { error: friendlyError(error) };
+  }
   return { ok: true, message: 'Thanks — reported for review.' };
 }
 
@@ -225,6 +243,8 @@ export async function requestTag(
   const label = String(formData.get('label') ?? '').trim();
 
   if (!label) return { error: 'Enter a tag name.' };
+  if (label.length > LIMITS.TAG_LABEL_MAX)
+    return { error: `Tag names must be ${LIMITS.TAG_LABEL_MAX} characters or fewer.` };
   const slug = slugify(label);
   if (!slug) return { error: 'Enter a valid tag name.' };
 
@@ -235,12 +255,15 @@ export async function requestTag(
     .maybeSingle();
   if (existing) return { error: `"${label}" is already a curated tag.` };
 
+  // Owners can read their own requests (RLS), so this only sees the caller's.
+  const escaped = label.replace(/[\\%_]/g, (c) => `\\${c}`);
   const { data: pending } = await supabase
     .from('tag_requests')
     .select('id')
     .eq('user_id', user.id)
     .eq('status', 'pending')
-    .ilike('label', label)
+    .ilike('label', escaped)
+    .limit(1)
     .maybeSingle();
   if (pending)
     return { message: `"${label}" is already awaiting review.` };
@@ -248,7 +271,7 @@ export async function requestTag(
   const { error } = await supabase
     .from('tag_requests')
     .insert({ label, user_id: user.id });
-  if (error) return { error: error.message };
+  if (error) return { error: friendlyError(error) };
 
   revalidatePath('/admin/tags');
   return { ok: true, message: `Requested "${label}" — an admin will review it.` };

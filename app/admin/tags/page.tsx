@@ -41,7 +41,7 @@ export default async function AdminTagsPage() {
   const requests = (data ?? []) as unknown as TagRequestRow[];
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-12">
+    <div className="py-8">
       <header className="mb-8">
         <h1 className="font-heading text-3xl font-semibold tracking-tight">
           Tag requests
@@ -110,6 +110,6 @@ export default async function AdminTagsPage() {
           ))}
         </ul>
       )}
-    </main>
+    </div>
   );
 }
