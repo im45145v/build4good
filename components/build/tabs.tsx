@@ -1,4 +1,3 @@
-import { Rocket } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import NeedsBoard from '@/components/build/needs-board';
 import TeamView, { type TeamMemberView } from '@/components/build/team-view';
@@ -9,6 +8,7 @@ import LedgerSummary, { type Contributor, type LedgerEntry } from '@/components/
 import UpdateComposer from '@/components/build/update-composer';
 import UpdateFeed, { type UpdateView } from '@/components/build/update-feed';
 import { EmptyBlock } from '@/components/build/ui';
+import { Alert } from '@/components/ui/alert';
 import {
   PERSON_COLS,
   loadDisciplineMaps,
@@ -177,14 +177,14 @@ export async function BuildTab({ project, userId, canManage }: TabProps) {
 
   if (linkRows.length === 0 && msViews.length === 0 && taskRows.length === 0 && !canManage && !isMember) {
     return (
-      <EmptyBlock icon={<Rocket className="size-5" />} title="No build yet.">
+      <EmptyBlock art="threads" title="No build yet.">
         Once the team has a repo, a plan or tasks, they show up here.
       </EmptyBlock>
     );
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-12">
       <LinksPanel projectId={project.id} links={linkRows} canEdit={canManage} />
       <MilestonesPanel
         projectId={project.id}
@@ -236,10 +236,10 @@ export async function UpdatesTab({ project, userId, canManage }: TabProps) {
       : `It has been ${nudge.days} ${nudge.days === 1 ? 'day' : 'days'} since the last update. A short weekly note keeps people coming back.`
     : undefined;
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {canPost && <UpdateComposer projectId={project.id} nudge={nudgeText} />}
       {!canPost && nudgeText && nudge.days !== null && (
-        <p className="text-sm text-muted-foreground">Last update {nudge.days} days ago.</p>
+        <Alert kind="info" title={`Last update ${nudge.days} days ago`} />
       )}
       <UpdateFeed updates={updates} projectId={project.id} userId={userId} canManage={canManage} />
     </div>

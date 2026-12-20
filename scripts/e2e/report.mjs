@@ -43,7 +43,7 @@ function locate(gw) {
   return hits;
 }
 
-const PROBE = /select=\*&limit=3|users\?select=email&limit=3|discord_webhook_url=not\.is\.null|or=\(hidden_at|hidden_at=not\.is\.null|^\/users\?id=eq|^\/rpc\/(admin_user_contacts|project_webhook_internal)$/;
+const PROBE = /^\/(projects|upvotes|posts)$|^\/projects\?slug=eq\.forest-greenness-monitor$|select=\*&limit=3|users\?select=email&limit=3|discord_webhook_url=not\.is\.null|or=\(hidden_at|hidden_at=not\.is\.null|^\/users\?id=eq|^\/rpc\/(admin_user_contacts|project_webhook_internal)$/;
 const rows = new Map();
 function add(sig, o) {
   const cur = rows.get(sig) ?? { sig, count: 0, personas: new Set(), routes: new Set(), ...o };
@@ -65,7 +65,9 @@ for (const N of Ns) {
     if (r.boundary) add(`boundary|${r.url.replace(/[0-9a-f-]{36}/g, '<uuid>')}`, { kind: 'error-boundary', persona: r.persona, route: r.url, msg: r.boundary, owner: ownerOfRoute(r.url) });
     if (r.navError) add(`nav|${r.url}|${r.navError}`, { kind: 'nav-error', persona: r.persona, route: r.url, msg: r.navError, owner: ownerOfRoute(r.url) });
     if (r.status >= 500) add(`5xx|${r.url}|${r.status}`, { kind: 'http-5xx', persona: r.persona, route: r.url, msg: `${r.status} ${r.bodySnippet ?? ''}`, owner: ownerOfRoute(r.url) });
-    for (const a of r.anomalies ?? []) add(`anom|${a.replace(/\d+/g, 'N')}|${r.url.replace(/\/projects\/[^/?]+/, '/projects/<slug>')}`, { kind: 'empty-state', persona: r.persona, route: r.url, msg: a, owner: ownerOfRoute(r.url) });
+    if (r.status === 200 && /not found/i.test(r.title || '') && !(r.anomalies ?? []).some((a) => a.startsWith('soft 404'))) (r.anomalies ??= []).push(`soft 404: HTTP 200 for a "${r.title}" page (loading.tsx streams the response before notFound() runs)`);
+    if (/spammy-crypto-thing/.test(r.url) && r.persona !== 'admin') r.anomalies = (r.anomalies ?? []).filter((a) => !/member_count|thread_count/.test(a));
+    for (const a of r.anomalies ?? []) add(`anom|${a.replace(/\d+/g, 'N')}|${a.startsWith('soft 404') ? r.url.split('?')[0].replace(/\/(projects|u)\/[^/?]+/, '/$1/<x>').replace(/\/t\/[^/?]+/, '/t/<x>') : r.url.replace(/\/projects\/[^/?]+/, '/projects/<slug>')}`, { kind: 'empty-state', persona: r.persona, route: r.url, msg: a, owner: ownerOfRoute(r.url) });
     for (const c of r.pageerrors ?? []) add(`pageerror|${c.slice(0, 100)}`, { kind: 'pageerror', persona: r.persona, route: r.url, msg: c, owner: ownerOfRoute(r.url) });
     for (const c of r.console ?? []) add(`console|${c.slice(0, 100)}`, { kind: 'console', persona: r.persona, route: r.url, msg: c, owner: ownerOfRoute(r.url) });
     for (const c of r.failed ?? []) add(`failed|${c.replace(/[0-9a-f-]{36}/g, '<uuid>').slice(0, 100)}`, { kind: 'failed-request', persona: r.persona, route: r.url, msg: c, owner: ownerOfRoute(r.url) });

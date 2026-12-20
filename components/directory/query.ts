@@ -13,6 +13,7 @@ export type DirectoryState = {
   status?: string;
   sort?: string;
   help?: string;
+  layout?: string;
   page?: number;
 };
 
@@ -27,6 +28,7 @@ export function directoryHref(
   if (next.status) params.set('status', next.status);
   if (next.sort && next.sort !== 'featured') params.set('sort', next.sort);
   if (next.help) params.set('help', '1');
+  if (next.layout === 'list') params.set('layout', 'list');
   if (next.page && next.page > 1) params.set('page', String(next.page));
   const query = params.toString();
   // `view=all` keeps the directory open even with no filters (the bare `/` is the home feed).

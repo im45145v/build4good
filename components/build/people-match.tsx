@@ -19,11 +19,11 @@ export default function PeopleMatch({ needs, projectId }: { needs: NeedOption[];
   if (needs.length === 0) return null;
 
   return (
-    <section aria-labelledby="people-h" className="rounded-2xl border border-border/70 p-4 sm:p-5">
-      <h3 id="people-h" className="font-semibold">
+    <section aria-labelledby="people-h" className="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
+      <h3 id="people-h" className="t-h4">
         People this idea needs
       </h3>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p className="mt-1 text-sm text-ink-2">
         Members whose skills and time fit an open need. Invites send a quiet notification, five a day at most.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -55,16 +55,16 @@ export default function PeopleMatch({ needs, projectId }: { needs: NeedOption[];
       </div>
       <FormMessage error={error} />
       {people && (
-        <ul className="mt-3 divide-y divide-border/60" aria-live="polite">
+        <ul className="mt-3 divide-y divide-dashed divide-input" aria-live="polite">
           {people.length === 0 && (
-            <li className="py-3 text-sm text-muted-foreground">No one matches yet. Share the idea with someone who has this skill.</li>
+            <li className="py-3 text-sm text-ink-2">No one matches yet. Share the idea with someone who has this skill.</li>
           )}
           {people.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
-              <Avatar person={p} size={32} />
+              <Avatar person={p} size={36} />
               <div className="min-w-0 flex-1 text-sm">
                 <PersonLink person={p} />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-ink-2">
                   {p.matchedSkills.length > 0
                     ? `Lists ${p.matchedSkills.slice(0, 3).join(', ')}`
                     : p.discipline

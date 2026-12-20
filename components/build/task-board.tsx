@@ -1,8 +1,10 @@
 'use client';
 
-import { useActionState, useMemo, useState, useTransition } from 'react';
-import { CalendarDays, ListChecks, Plus, Trash2 } from 'lucide-react';
-import { EmptyBlock, Field, FormMessage, SectionTitle, btnGhost, btnOutline, btnPrimary, fieldCls } from '@/components/build/ui';
+import { useActionState, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
+import { ArrowRight, CalendarDays, MoreHorizontal, Plus, Trash2, UserMinus, UserPlus } from 'lucide-react';
+import { cn } from 'cn';
+import { Avatar } from '@/components/brand/avatar';
+import { EmptyBlock, Field, FormMessage, SectionTitle, btnPrimary, fieldCls, detailsCls, summaryCls } from '@/components/build/ui';
 import { assignTask, createTask, deleteTask, moveTask } from '@/lib/actions/build';
 import type { ActionState } from '@/lib/build/server-types';
 import { TASK_COLUMNS, groupTasks, isOverdue, nextStatuses, type TaskStatus } from '@/lib/build/tasks';
@@ -26,6 +28,38 @@ const MOVE_LABEL: Record<TaskStatus, string> = {
   done: 'Mark done',
   cancelled: 'Cancel',
 };
+
+
+const COL_DOT: Record<string, string> = { todo: 'bg-ink-3', in_progress: 'bg-primary', review: 'bg-marker', done: 'bg-success' };
+const menuItemCls = 'flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring/45';
+
+/** Accessible move menu: a native disclosure with a labelled trigger; closes after an action. */
+function TaskMenu({ title, children }: { title: string; children: ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  return (
+    <details
+      ref={ref}
+      className="relative ml-auto"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') ref.current?.removeAttribute('open');
+      }}
+      onClick={(e) => {
+        const t = e.target as HTMLElement;
+        if (t.closest('[role=menuitem]')) ref.current?.removeAttribute('open');
+      }}
+    >
+      <summary
+        aria-label={`Actions for ${title}`}
+        className="flex size-8 cursor-pointer list-none items-center justify-center rounded-md text-ink-2 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/45 [&::-webkit-details-marker]:hidden"
+      >
+        <MoreHorizontal aria-hidden className="size-4" />
+      </summary>
+      <div role="menu" aria-label={`Actions for ${title}`} className="absolute right-0 z-30 mt-1 w-52 rounded-lg border border-border bg-popover p-1 shadow-lg">
+        {children}
+      </div>
+    </details>
+  );
+}
 
 /** Drag-free task board. Moves are buttons; updates are optimistic with rollback on error. */
 export default function TaskBoard({
@@ -57,7 +91,6 @@ export default function TaskBoard({
   }
 
   const grouped = useMemo(() => groupTasks(tasks), [tasks]);
-  const nameOf = (id: string | null) => members.find((m) => m.id === id)?.name ?? null;
   const milestoneOf = (id: string | null) => milestones.find((m) => m.id === id)?.title ?? null;
 
   function optimistic(id: string, patch: Partial<TaskView>, run: () => Promise<ActionState>) {
@@ -88,8 +121,8 @@ export default function TaskBoard({
   const hasAny = tasks.length > 0;
 
   return (
-    <section aria-labelledby="tasks-h" className="space-y-3">
-      <SectionTitle count={tasks.filter((t) => t.status !== 'done' && t.status !== 'cancelled').length}>
+    <section aria-labelledby="tasks-h" className="space-y-4">
+      <SectionTitle count={tasks.filter((t) => t.status !== 'done' && t.status !== 'cancelled').length} hint="Small steps, a few days each.">
         <span id="tasks-h">Tasks</span>
       </SectionTitle>
 
@@ -98,107 +131,122 @@ export default function TaskBoard({
       </p>
 
       {!hasAny ? (
-        <EmptyBlock icon={<ListChecks className="size-5" />} title="No tasks yet.">
+        <EmptyBlock art="threads" title="No tasks yet.">
           {isMember ? 'Add the first small step. Keep each one under a few days.' : 'Team members can add tasks here.'}
         </EmptyBlock>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {TASK_COLUMNS.map((col) => (
-            <div key={col.status} className="rounded-2xl bg-muted/40 p-3" role="group" aria-labelledby={`col-${col.status}`}>
-              <h3 id={`col-${col.status}`} className="mb-2 flex items-center justify-between text-sm font-medium">
+            <div key={col.status} className="rounded-xl border border-border bg-sunken/70 p-2.5" role="group" aria-labelledby={`col-${col.status}`}>
+              <h3 id={`col-${col.status}`} className="mb-2.5 flex items-center gap-2 px-1 text-sm font-semibold">
+                <span aria-hidden className={cn('size-2.5 rounded-full', COL_DOT[col.status])} />
                 {col.label}
-                <span className="text-xs font-normal text-muted-foreground">{grouped[col.status].length}</span>
+                <span className="t-num ml-auto rounded-full bg-card px-2 text-xs font-medium text-ink-2 ring-1 ring-border">{grouped[col.status].length}</span>
               </h3>
-              <ul className="space-y-2">
+              <ul className="grid gap-2">
                 {grouped[col.status].map((t) => {
                   const mine = t.assignee_id === userId;
                   const canAct = isMember && (canManage || mine || t.created_by === userId || t.assignee_id === null);
                   const overdue = isOverdue(t.due_on, t.status);
+                  const assignee = members.find((m) => m.id === t.assignee_id);
+                  const ms = milestoneOf(t.milestone_id);
                   return (
-                    <li key={t.id} className="rounded-xl border border-border/70 bg-card p-3 text-sm shadow-xs">
-                      <p className="break-words font-medium">{t.title}</p>
-                      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                        <span>{nameOf(t.assignee_id) ?? 'Unassigned'}</span>
+                    <li key={t.id} className={cn('rounded-lg border border-border bg-card p-3 text-sm shadow-xs', t.status === 'done' && 'bg-card/70')}>
+                      <p className={cn('break-words font-semibold leading-snug', t.status === 'done' && 'text-ink-2 line-through decoration-ink-3/50')}>{t.title}</p>
+                      {ms && <p className="mt-1 truncate text-xs text-ink-3">{ms}</p>}
+                      <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-ink-2">
+                        {assignee ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Avatar seed={assignee.id} name={assignee.name} size={20} />
+                            <span className="max-w-[7rem] truncate">{assignee.name}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-ink-3">
+                            <span aria-hidden className="size-5 rounded-full border border-dashed border-ink-3" />
+                            Unassigned
+                          </span>
+                        )}
                         {t.due_on && (
-                          <span className={`inline-flex items-center gap-1 ${overdue ? 'font-medium text-destructive' : ''}`}>
+                          <span className={cn('inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-medium', overdue ? 'bg-danger-soft text-destructive' : 'bg-sunken')}>
                             <CalendarDays aria-hidden className="size-3" />
                             {overdue ? 'Overdue ' : 'Due '}
                             {new Date(`${t.due_on}T00:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' })}
                           </span>
                         )}
-                        {milestoneOf(t.milestone_id) && <span>{milestoneOf(t.milestone_id)}</span>}
-                      </p>
-                      {canAct && (
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {nextStatuses(t.status).map((s) => (
-                            <button
-                              key={s}
-                              type="button"
-                              className={btnOutline + ' !min-h-9 !px-2.5 text-xs'}
-                              onClick={() =>
-                                optimistic(t.id, { status: s }, () => moveTask(t.id, s, projectId))
-                              }
-                            >
-                              {MOVE_LABEL[s]}
-                              <span className="sr-only">: {t.title}</span>
-                            </button>
-                          ))}
-                          {userId && t.assignee_id === null && (
-                            <button type="button" className={btnGhost + ' !min-h-9 text-xs'} onClick={() => optimistic(t.id, { assignee_id: userId }, () => assignTask(t.id, userId, projectId))}>
-                              Take it<span className="sr-only">: {t.title}</span>
-                            </button>
-                          )}
-                          {mine && (
-                            <button type="button" className={btnGhost + ' !min-h-9 text-xs'} onClick={() => optimistic(t.id, { assignee_id: null }, () => assignTask(t.id, null, projectId))}>
-                              Release<span className="sr-only">: {t.title}</span>
-                            </button>
-                          )}
-                          {canManage && members.length > 0 && (
-                            <>
-                              <label className="sr-only" htmlFor={`as-${t.id}`}>Assign {t.title}</label>
-                              <select
-                                id={`as-${t.id}`}
-                                value={t.assignee_id ?? ''}
-                                onChange={(e) => {
-                                  const v = e.target.value || null;
-                                  optimistic(t.id, { assignee_id: v }, () => assignTask(t.id, v, projectId));
-                                }}
-                                className={fieldCls + ' !min-h-9 !w-auto !py-1 text-xs'}
+                        {canAct && (
+                          <TaskMenu title={t.title}>
+                            {nextStatuses(t.status).map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                role="menuitem"
+                                className={menuItemCls}
+                                onClick={() => optimistic(t.id, { status: s }, () => moveTask(t.id, s, projectId))}
                               >
-                                <option value="">Unassigned</option>
-                                {members.map((m) => (
-                                  <option key={m.id} value={m.id}>{m.name}</option>
-                                ))}
-                              </select>
-                            </>
-                          )}
-                          {canManage && (
-                            <button
-                              type="button"
-                              className={btnGhost + ' !min-h-9 text-xs'}
-                              aria-label={`Delete task ${t.title}`}
-                              onClick={() => {
-                                if (window.confirm(`Delete "${t.title}"?`)) remove(t.id);
-                              }}
-                            >
-                              <Trash2 aria-hidden className="size-4" />
-                            </button>
-                          )}
-                        </div>
-                      )}
+                                <ArrowRight aria-hidden className="size-4 text-ink-3" />
+                                {MOVE_LABEL[s]}
+                              </button>
+                            ))}
+                            {userId && t.assignee_id === null && (
+                              <button type="button" role="menuitem" className={menuItemCls} onClick={() => optimistic(t.id, { assignee_id: userId }, () => assignTask(t.id, userId, projectId))}>
+                                <UserPlus aria-hidden className="size-4 text-ink-3" />
+                                Take it
+                              </button>
+                            )}
+                            {mine && (
+                              <button type="button" role="menuitem" className={menuItemCls} onClick={() => optimistic(t.id, { assignee_id: null }, () => assignTask(t.id, null, projectId))}>
+                                <UserMinus aria-hidden className="size-4 text-ink-3" />
+                                Release
+                              </button>
+                            )}
+                            {canManage && members.length > 0 && (
+                              <div className="border-t border-dashed border-input px-2 pb-1 pt-2" data-keep-open>
+                                <label className="mb-1 block text-xs font-semibold" htmlFor={`as-${t.id}`}>Assign {t.title}</label>
+                                <select
+                                  id={`as-${t.id}`}
+                                  value={t.assignee_id ?? ''}
+                                  onChange={(e) => {
+                                    const v = e.target.value || null;
+                                    optimistic(t.id, { assignee_id: v }, () => assignTask(t.id, v, projectId));
+                                  }}
+                                  className={fieldCls + ' !min-h-9 !py-1 text-xs'}
+                                >
+                                  <option value="">Unassigned</option>
+                                  {members.map((m) => (
+                                    <option key={m.id} value={m.id}>{m.name}</option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+                            {canManage && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className={menuItemCls + ' text-destructive'}
+                                onClick={() => {
+                                  if (window.confirm(`Delete "${t.title}"?`)) remove(t.id);
+                                }}
+                              >
+                                <Trash2 aria-hidden className="size-4" />
+                                Delete task
+                              </button>
+                            )}
+                          </TaskMenu>
+                        )}
+                      </div>
                     </li>
                   );
                 })}
               </ul>
-              {grouped[col.status].length === 0 && <p className="px-1 py-2 text-xs text-muted-foreground">Nothing here.</p>}
+              {grouped[col.status].length === 0 && <p className="px-2 py-3 text-center text-xs text-ink-3">Nothing here.</p>}
             </div>
           ))}
         </div>
       )}
 
       {isMember && (
-        <details className="rounded-xl border border-border/70 p-4 text-sm">
-          <summary className="flex min-h-10 cursor-pointer items-center gap-2 font-medium focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <details className={detailsCls}>
+          <summary className={summaryCls}>
             <Plus aria-hidden className="size-4" />
             Add a task
           </summary>

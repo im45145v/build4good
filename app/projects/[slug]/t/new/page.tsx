@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
+import { PageHeader } from '@/components/ui/page-header';
+import { Container, PageShell } from '@/components/ui/layout';
 import { createClient } from '@/lib/supabase/server';
 import NewThreadForm from '@/components/forum/new-thread-form';
 import {
@@ -60,22 +60,20 @@ export default async function NewThreadPage({
   const defaultLens = pickDefaultLens(sp.lens ?? primary, ALL_LENS_SLUGS);
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-      <Link
-        href={`/projects/${slug}`}
-        className="inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ChevronLeft className="size-4" aria-hidden />
-        Back to {project.title}
-      </Link>
-      <h1 className="mt-3 font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
-        Start a thread
-      </h1>
-      <p className="mt-2 text-muted-foreground">
-        Pick a type, say what you see from your lens, and give people something specific to answer.
-      </p>
+    <PageShell>
+      <Container size="reading">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Ideas', href: '/' },
+          { label: project.title, href: `/projects/${slug}` },
+          { label: 'Start a thread' },
+        ]}
+        eyebrow="New thread"
+        title="Put a question to the table"
+        description="Pick a type, say what you see from your lens, and give people something specific to answer."
+      />
 
-      <div className="mt-8">
+      <div>
         <NewThreadForm
           projectId={project.id}
           slug={project.slug}
@@ -86,6 +84,7 @@ export default async function NewThreadPage({
           isTeam={teamRes.data === true}
         />
       </div>
-    </main>
+      </Container>
+    </PageShell>
   );
 }

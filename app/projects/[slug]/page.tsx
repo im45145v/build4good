@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import TagBadge from '@/components/tag-badge';
-import { StatusBadge, StatusStepper } from '@/components/project/status';
+import ProjectHeader from '@/components/project/project-header';
+import { Container, PageShell } from '@/components/ui/layout';
 import ContinueBanner from '@/components/project/continue-banner';
 import type { TeamMember, TeamRole } from '@/components/project/team';
 import type { ActivityEntry } from '@/components/project/activity-describe';
@@ -10,7 +10,7 @@ import ProjectTabs from '@/components/forum/project-tabs';
 import { TAB_IDS, type TabId } from '@/lib/forum/tabs';
 import DiscussionTab from '@/components/forum/discussion-tab';
 import AboutTab from '@/components/forum/about-tab';
-import { AtAGlance, MobileActionBar, ProjectRail } from '@/components/forum/project-rail';
+import { AtAGlance, MobileActionBar, ProjectRail, type RailPerson } from '@/components/forum/project-rail';
 import type { OpenNeed } from '@/components/forum/needs-rail';
 import { NeedsTab, TeamTab, BuildTab, UpdatesTab } from '@/components/build/tabs';
 import { AiTab } from '@/components/ai/ai-tab';
@@ -115,7 +115,7 @@ export default async function ProjectPage({
     lensRows,
     needsRes,
     needsCount,
-    teamCount,
+    teamRes,
     updatesCount,
     maps,
     rolesRes,
@@ -156,9 +156,11 @@ export default async function ProjectPage({
       .is('hidden_at', null),
     supabase
       .from('team_members')
-      .select('user_id', { count: 'exact', head: true })
+      .select('user_id, user:users!team_members_user_id_fkey(id, name, github_username, avatar_url)', { count: 'exact' })
       .eq('project_id', project.id)
-      .is('left_at', null),
+      .is('left_at', null)
+      .order('joined_at')
+      .limit(6),
     supabase
       .from('project_updates')
       .select('id', { count: 'exact', head: true })
@@ -195,10 +197,14 @@ export default async function ProjectPage({
     (n) => ({ id: n.id, title: n.title, lens: maps.idToSlug.get(n.discipline_id) ?? null })
   );
 
+  const team = ((teamRes.data ?? []) as unknown as { user: RailPerson | null }[])
+    .map((r) => r.user)
+    .filter((u): u is RailPerson => Boolean(u));
+
   const counts: Partial<Record<TabId, number>> = {
     discussion: project.thread_count ?? 0,
     needs: needsCount.count ?? 0,
-    team: teamCount.count ?? 0,
+    team: teamRes.count ?? 0,
     updates: updatesCount.count ?? 0,
   };
 
@@ -224,26 +230,25 @@ export default async function ProjectPage({
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 pb-28 sm:px-6 sm:py-12 lg:pb-12">
+    <PageShell className="pb-28 lg:pb-24">
+      <Container>
       {archived && <ContinueBanner projectId={project.id} signedIn={Boolean(user)} nextPath={nextPath} />}
 
-      <header>
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusBadge status={project.status} />
-          {tags.map((t) => (
-            <TagBadge key={t.slug} slug={t.slug} label={t.label} />
-          ))}
-        </div>
-        <h1 className="mt-4 font-heading text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-          {project.title}
-        </h1>
-        <p className="mt-3 max-w-3xl text-lg leading-relaxed text-muted-foreground">{project.summary}</p>
-        <StatusStepper status={project.status} />
-      </header>
+      <ProjectHeader
+        title={project.title}
+        summary={project.summary}
+        status={project.status}
+        createdAt={project.created_at}
+        proposer={project.proposer}
+        tags={tags}
+        lensSlugs={coverage.present.map((p) => p.slug)}
+        threadCount={project.thread_count ?? 0}
+        upvoteCount={project.upvote_count}
+      />
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <div className="min-w-0 space-y-4">
-          <AtAGlance slug={project.slug} coverage={coverage} needs={needs} signedIn={Boolean(user)} />
+      <div className="layout-rail max-lg:grid-cols-[minmax(0,1fr)]">
+        <div className="min-w-0 space-y-4 pt-0">
+          <AtAGlance slug={project.slug} coverage={coverage} needs={needs} needsTotal={needsCount.count ?? needs.length} signedIn={Boolean(user)} />
           <ProjectTabs slug={project.slug} active={tab} counts={counts} />
 
           <div
@@ -251,7 +256,7 @@ export default async function ProjectPage({
             id={`panel-${tab}`}
             aria-labelledby={`tab-${tab}`}
             tabIndex={-1}
-            className="pt-4 outline-none"
+            className="pt-6 outline-none"
           >
             {tab === 'discussion' && (
               <DiscussionTab
@@ -279,11 +284,17 @@ export default async function ProjectPage({
           </div>
         </div>
 
-        <aside aria-label="Idea summary" className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
+        <aside
+          aria-label="Idea summary"
+          className="hidden lg:sticky lg:bottom-6 lg:block lg:self-start"
+        >
           <ProjectRail
             project={project}
             coverage={coverage}
             needs={needs}
+            needsTotal={needsCount.count ?? needs.length}
+            team={team}
+            teamTotal={teamRes.count ?? team.length}
             upvoted={upvoted}
             following={following}
             signedIn={Boolean(user)}
@@ -299,6 +310,7 @@ export default async function ProjectPage({
         signedIn={Boolean(user)}
         nextPath={nextPath}
       />
-    </main>
+      </Container>
+    </PageShell>
   );
 }

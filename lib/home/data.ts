@@ -43,7 +43,37 @@ export type NeedPreview = {
 const EMPTY_STATS: HomeStats = { ideas: 0, shipped: 0, building: 0, threads: 0, needs_open: 0, members: 0, lenses_active: 0 };
 
 const CARD_SELECT =
-  'id, slug, title, summary, status, upvote_count, featured, help_needed, project_tags(tags(slug, label))';
+  'id, slug, title, summary, status, upvote_count, featured, help_needed, thread_count, open_needs_count, project_tags(tags(slug, label))';
+
+/**
+ * Which lenses have weighed in on each project (visible posts that declared a lens), keyed by
+ * project id. Drives the LensRing on idea cards. Failures degrade to an empty map (rings show 0).
+ */
+export async function loadLensCoverage(db: Db, projectIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const ids = [...new Set(projectIds.filter(Boolean))];
+  if (ids.length === 0) return out;
+  const [posts, table] = await Promise.all([
+    db
+      .from('posts')
+      .select('project_id, lens_discipline_id')
+      .in('project_id', ids)
+      .not('lens_discipline_id', 'is', null)
+      .is('hidden_at', null)
+      .is('deleted_at', null)
+      .limit(5000),
+    loadDisciplineTable(db),
+  ]);
+  const slugById = new Map(table.map((d) => [d.id, d.slug]));
+  for (const row of (posts.data ?? []) as { project_id: string; lens_discipline_id: number }[]) {
+    const slug = slugById.get(row.lens_discipline_id);
+    if (!slug || slug === 'general') continue;
+    const list = out.get(row.project_id) ?? [];
+    if (!list.includes(slug)) list.push(slug);
+    out.set(row.project_id, list);
+  }
+  return out;
+}
 
 export async function loadDisciplineTable(db: Db): Promise<{ id: number; slug: string }[]> {
   const { data } = await db.from('disciplines').select('id, slug');
@@ -72,10 +102,13 @@ export async function loadLanding(db: Db) {
     db.rpc('hot_threads', { p_limit: 5 }),
     loadDisciplineTable(db),
   ]);
+  const featuredRows = (featured.data ?? []) as unknown as (ProjectCardData & { id: string })[];
+  const coverage = await loadLensCoverage(db, featuredRows.map((p) => p.id));
   return {
+    coverage,
     stats: ((stats.data as HomeStats | null) ?? EMPTY_STATS) as HomeStats,
     lenses: ((lenses.data as LensCount[] | null) ?? []) as LensCount[],
-    featured: (featured.data ?? []) as unknown as (ProjectCardData & { id: string })[],
+    featured: featuredRows,
     needs: (needs.data ?? []) as unknown as NeedPreview[],
     hot: ((hot.data as HotThread[] | null) ?? []) as HotThread[],
     disciplines: table,
@@ -154,8 +187,11 @@ export async function loadForYou(db: Db, userId: string) {
   const hotThreads = ((hot.data as HotThread[] | null) ?? []) as HotThread[];
   const candidatesTyped = (candidates.data ?? []) as unknown as IdeaCandidate[];
   const hotProjectSlugs = new Set(hotThreads.map((h) => h.project_slug));
+  const coverage = await loadLensCoverage(db, candidatesTyped.slice(0, 40).map((c) => c.id));
 
   return {
+    userId,
+    coverage,
     profile: profile.data as
       | {
           handle: string | null;

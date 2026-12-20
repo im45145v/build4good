@@ -348,6 +348,7 @@
   display: grid;
   gap: 1rem;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  & > * { min-width: 0; }
 }
 /* Main column + sticky rail (rail 20rem from lg). Put the rail in a .rail-sticky child. */
 @utility layout-rail {

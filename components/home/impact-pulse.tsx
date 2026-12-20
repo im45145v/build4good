@@ -1,27 +1,32 @@
-import { Hammer, Layers, Lightbulb, Rocket } from 'lucide-react';
 import type { HomeStats } from '@/lib/home/data';
 
-export default function ImpactPulse({ stats }: { stats: HomeStats }) {
+/** Editorial stat row: big serif tabular numerals separated by hairlines, no boxes. */
+export default function ImpactPulse({ stats, className = '' }: { stats: HomeStats; className?: string }) {
   const items = [
-    { label: 'Ideas posted', value: stats.ideas, Icon: Lightbulb },
-    { label: 'Lenses active', value: stats.lenses_active, Icon: Layers },
-    { label: 'Open needs', value: stats.needs_open, Icon: Hammer },
-    { label: 'Ideas shipped', value: stats.shipped, Icon: Rocket },
+    { label: 'ideas posted', value: stats.ideas },
+    { label: 'lenses active', value: stats.lenses_active },
+    { label: 'open needs', value: stats.needs_open },
+    { label: 'ideas shipped', value: stats.shipped },
   ];
   return (
-    <section aria-label="Impact pulse" className="mx-auto max-w-6xl px-6 pb-2">
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {items.map(({ label, value, Icon }) => (
-          <div key={label} className="rounded-2xl border border-border/70 bg-card/50 p-4">
-            <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Icon aria-hidden="true" className="size-3.5 text-primary" />
-              {label}
-            </dt>
-            <dd className="mt-1 font-heading text-2xl font-semibold tabular-nums">{value.toLocaleString('en')}</dd>
+    <section aria-label="Impact pulse" className={`container-content ${className}`}>
+      <dl className="grid grid-cols-2 border-y border-border sm:grid-cols-4 sm:divide-x sm:divide-border">
+        {items.map(({ label, value }, i) => (
+          <div
+            key={label}
+            className={`flex flex-col gap-1 px-1 py-5 sm:px-6 sm:py-6 ${i % 2 === 1 ? 'border-l border-border sm:border-l-0 pl-5 sm:pl-6' : ''} ${i >= 2 ? 'border-t border-border sm:border-t-0' : ''} ${i === 0 ? 'sm:pl-0' : ''}`}
+          >
+            <dd
+              className="font-display text-4xl font-semibold leading-none t-num sm:text-5xl"
+              style={{ fontVariationSettings: '"SOFT" 60, "opsz" 72' }}
+            >
+              {value.toLocaleString('en')}
+            </dd>
+            <dt className="t-small text-ink-2">{label}</dt>
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-muted-foreground">Live counts of what is public on this site right now.</p>
+      <p className="t-caption mt-2">Live counts of what is public on this site right now.</p>
     </section>
   );
 }

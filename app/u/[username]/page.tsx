@@ -1,33 +1,50 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BadgeCheck, Flag, GraduationCap, MapPin, Pencil } from 'lucide-react';
+import { BadgeCheck, Flag, Globe, GraduationCap, HandHeart, MapPin, Pencil, ShieldAlert, ShieldQuestion } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { GitHubIcon } from '@/components/icons';
 import { getDiscipline } from '@/lib/disciplines';
-import { STATUS_LABELS, type ProjectStatus } from '@/lib/constants';
 import { UUID_PATTERN } from '@/lib/actions/errors';
 import { endorse, reportUser, withdrawEndorsement } from '@/lib/actions/people';
-import {
-  displayName, hostLabel, LOOKING_FOR, skillLevelLabel, topicLabel, trustLabel,
-} from '@/lib/people/profile';
-import { lensesOf, loadSkillsFor, type SkillRow } from '@/lib/people/data';
+import { displayName, hostLabel, LOOKING_FOR, skillLevelLabel, topicLabel, trustLabel } from '@/lib/people/profile';
+import { lensesOf, loadIdeaLenses, loadSkillsFor, type SkillRow } from '@/lib/people/data';
 import { summariseLedger, type LedgerFilter, type LedgerRow, LEDGER_FILTERS } from '@/lib/people/ledger';
 import { ideaHref } from '@/lib/people/links';
-import Avatar from '@/components/people/avatar';
+import { Avatar, AvatarStack } from '@/components/brand/avatar';
+import { LensBadge } from '@/components/brand/lens-badge';
+import { LensRing, LensGlyph } from '@/components/brand/lens-motifs';
+import { Container, PageShell } from '@/components/ui/layout';
+import { Card } from '@/components/ui/card';
+import { Stat } from '@/components/ui/meter';
+import { Tag, StatusPill } from '@/components/ui/chip';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Field, Select, Textarea } from '@/components/ui/input';
+import { EmptyState } from '@/components/ui/empty-state';
+import { cn } from 'cn';
 import AvailabilityPill from '@/components/people/availability-pill';
 import ContributionLedger from '@/components/people/contribution-ledger';
-import LensChip from '@/components/people/lens-chip';
 import StatusBanner from '@/components/people/status-banner';
-import { ghostBtn, inputCls, primaryBtn, textareaCls } from '@/components/people/form-bits';
 
 type Params = Promise<{ username: string }>;
 
 type Profile = {
-  id: string; name: string | null; handle: string; github_username: string | null; avatar_url: string | null;
-  headline: string | null; bio: string | null; location: string | null; timezone: string | null; links: unknown;
-  availability: string; availability_hours_week: number | null; looking_for: string[]; is_discoverable: boolean;
-  trust_level: number; created_at: string;
+  id: string;
+  name: string | null;
+  handle: string;
+  github_username: string | null;
+  avatar_url: string | null;
+  headline: string | null;
+  bio: string | null;
+  location: string | null;
+  timezone: string | null;
+  links: unknown;
+  availability: string;
+  availability_hours_week: number | null;
+  looking_for: string[];
+  is_discoverable: boolean;
+  trust_level: number;
+  created_at: string;
 };
 
 const COLS =
@@ -59,8 +76,6 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   };
 }
 
-const card = 'rounded-2xl border border-border/70 bg-card/50 p-5';
-
 export default async function ProfilePage({
   params,
   searchParams,
@@ -84,7 +99,7 @@ export default async function ProfilePage({
     loadSkillsFor(supabase, [profile.id]),
     supabase
       .from('projects')
-      .select('slug, title, summary, status, upvote_count')
+      .select('id, slug, title, summary, status, upvote_count')
       .eq('proposer_id', profile.id)
       .order('created_at', { ascending: false }),
     supabase.from('project_roles').select('role, project:projects(slug, title, status)').eq('user_id', profile.id),
@@ -97,7 +112,9 @@ export default async function ProfilePage({
       .limit(200),
     supabase
       .from('endorsements')
-      .select('id, endorser_id, discipline_id, note, created_at, discipline:disciplines(slug, label), endorser:users!endorsements_endorser_id_fkey(name, handle)')
+      .select(
+        'id, endorser_id, discipline_id, note, created_at, discipline:disciplines(slug, label), endorser:users!endorsements_endorser_id_fkey(name, handle)',
+      )
       .eq('endorsee_id', profile.id)
       .order('created_at', { ascending: false }),
     supabase
@@ -110,16 +127,38 @@ export default async function ProfilePage({
 
   const skills: SkillRow[] = skillMap.get(profile.id) ?? [];
   const lenses = lensesOf(skills);
-  const ideas = (ideasRes.data ?? []) as { slug: string; title: string; summary: string; status: string; upvote_count: number }[];
-  const roles = ((rolesRes.data ?? []) as unknown as { role: string; project: { slug: string; title: string; status: string } | null }[]).filter((r) => r.project);
+  const ideas = (ideasRes.data ?? []) as {
+    id: string;
+    slug: string;
+    title: string;
+    summary: string;
+    status: string;
+    upvote_count: number;
+  }[];
+  const roles = (
+    (rolesRes.data ?? []) as unknown as {
+      role: string;
+      project: { slug: string; title: string; status: string } | null;
+    }[]
+  ).filter((r) => r.project);
   const ledger = (ledgerRes.data ?? []) as unknown as LedgerRow[];
   const summary = summariseLedger(ledger);
   const endorsements = (endorseRes.data ?? []) as unknown as {
-    id: string; endorser_id: string; discipline_id: number; note: string | null; created_at: string;
-    discipline: { slug: string; label: string } | null; endorser: { name: string | null; handle: string | null } | null;
+    id: string;
+    endorser_id: string;
+    discipline_id: number;
+    note: string | null;
+    created_at: string;
+    discipline: { slug: string; label: string } | null;
+    endorser: { name: string | null; handle: string | null } | null;
   }[];
   const attestations = (attRes.data ?? []) as unknown as {
-    id: string; title: string; credential_type: string; issuer: string | null; status: string; discipline: { label: string } | null;
+    id: string;
+    title: string;
+    credential_type: string;
+    issuer: string | null;
+    status: string;
+    discipline: { label: string } | null;
   }[];
   const interests = ((interestRes.data as { interests?: string[] } | null)?.interests ?? []) as string[];
 
@@ -131,7 +170,11 @@ export default async function ProfilePage({
   const byDisc = new Map<string, { label: string; slug: string; items: typeof endorsements }>();
   for (const e of endorsements) {
     if (!e.discipline) continue;
-    const g = byDisc.get(e.discipline.slug) ?? { label: e.discipline.label, slug: e.discipline.slug, items: [] };
+    const g = byDisc.get(e.discipline.slug) ?? {
+      label: e.discipline.label,
+      slug: e.discipline.slug,
+      items: [],
+    };
     g.items.push(e);
     byDisc.set(e.discipline.slug, g);
   }
@@ -139,277 +182,519 @@ export default async function ProfilePage({
   const alreadyEndorsed = new Set(mine.map((e) => e.discipline?.slug));
   // only disciplines the person actually works in can be endorsed
   const { data: discRows } = lenses.length
-    ? await supabase.from('disciplines').select('id, slug, label').in('slug', lenses.map((l) => l.slug))
+    ? await supabase
+        .from('disciplines')
+        .select('id, slug, label')
+        .in(
+          'slug',
+          lenses.map((l) => l.slug),
+        )
     : { data: [] };
-  const endorsable = ((discRows ?? []) as { id: number; slug: string; label: string }[]).filter((d) => !alreadyEndorsed.has(d.slug));
+  const endorsable = ((discRows ?? []) as { id: number; slug: string; label: string }[]).filter(
+    (d) => !alreadyEndorsed.has(d.slug),
+  );
   const professionalLens = lenses.some((l) => getDiscipline(l.slug).professional);
 
+  const ideaLenses = await loadIdeaLenses(
+    supabase,
+    ideas.map((p) => p.id),
+  );
   const lensSkills = lenses.map((l) => ({
     ...l,
     skills: skills.filter((s) => s.skill?.discipline?.slug === l.slug),
   }));
 
+  const since = new Date(profile.created_at).toLocaleDateString('en', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  const mainLens = lenses[0]?.slug ?? null;
+  const hasPeerNote = attestations.length > 0;
+
   return (
-    <main className="mx-auto max-w-4xl px-6 pt-10 pb-24">
-      <StatusBanner saved={sp.saved} error={sp.error} />
+    <PageShell>
+      <Container>
+        <StatusBanner saved={sp.saved} error={sp.error} />
 
-      <header className="flex flex-wrap items-start gap-5">
-        <Avatar name={name} src={profile.avatar_url} size={80} className="border border-border/70" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="font-heading text-3xl font-semibold tracking-tight">{name}</h1>
-            {profile.trust_level >= 1 && (
-              <span className="rounded-full border border-border/70 px-2 py-0.5 text-xs text-muted-foreground">{trustLabel(profile.trust_level)}</span>
-            )}
-          </div>
-          <p className="text-sm text-muted-foreground">@{profile.handle}</p>
-          {profile.headline && <p className="mt-2 text-base">{profile.headline}</p>}
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
-            <AvailabilityPill state={profile.availability} hours={profile.availability_hours_week} />
-            {profile.location && (
-              <span className="inline-flex items-center gap-1"><MapPin aria-hidden="true" className="size-3.5" />{profile.location}</span>
-            )}
-            {mentor && (
-              <span className="inline-flex items-center gap-1"><GraduationCap aria-hidden="true" className="size-3.5" />Open to mentor</span>
-            )}
-            {profile.github_username && (
-              <a href={`https://github.com/${encodeURIComponent(profile.github_username)}`} rel="noopener noreferrer" className="inline-flex items-center gap-1.5 hover:text-foreground">
-                <GitHubIcon className="size-3.5" />@{profile.github_username}
-              </a>
-            )}
-          </div>
-          {lenses.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {lenses.map((l, i) => <LensChip key={l.slug} slug={l.slug} label={l.label} primary={i === 0} />)}
-            </div>
-          )}
-        </div>
-        <div className="flex gap-2">
-          {isSelf ? (
-            <Link href="/settings" className={ghostBtn}><Pencil aria-hidden="true" className="size-4" />Edit profile</Link>
-          ) : null}
-        </div>
-      </header>
-
-      {attestations.length > 0 && (
-        <section aria-labelledby="creds" className="mt-8">
-          <h2 id="creds" className="sr-only">Credentials</h2>
-          <ul className="flex flex-wrap gap-2">
-            {attestations.map((a) => (
-              <li key={a.id} className="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3 py-1 text-sm">
-                {a.status === 'verified' ? <BadgeCheck aria-hidden="true" className="size-4 text-primary" /> : null}
-                <span>{a.title}</span>
-                <span className="text-xs text-muted-foreground">
-                  · {a.discipline?.label} · {a.status === 'verified' ? 'verified by build4good' : 'self-declared'}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Share as a peer. A badge shows a credential, not advice for your situation. Contributions under a professional
-            lens are general input and do not create a professional-client relationship.
-          </p>
-        </section>
-      )}
-
-      {profile.bio && (
-        <section aria-labelledby="about" className="mt-8">
-          <h2 id="about" className="mb-2 font-heading text-lg font-semibold">About</h2>
-          <p className="max-w-prose whitespace-pre-line text-sm leading-relaxed">{profile.bio}</p>
-        </section>
-      )}
-
-      <div className="mt-8 grid gap-6 md:grid-cols-2">
-        <section aria-labelledby="skills" className={card}>
-          <h2 id="skills" className="mb-3 font-heading text-lg font-semibold">Skills</h2>
-          {lensSkills.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{isSelf ? 'Add your skills in settings so people can find you.' : 'No skills listed yet.'}</p>
-          ) : (
-            <div className="flex flex-col gap-4">
-              {lensSkills.map((l) => (
-                <div key={l.slug}>
-                  <LensChip slug={l.slug} label={l.label} />
-                  <ul className="mt-2 flex flex-wrap gap-1.5">
-                    {l.skills.map((s) => (
-                      <li key={s.skill!.id} className="rounded-full border border-border/70 px-2.5 py-0.5 text-xs">
-                        {s.skill!.label} <span className="text-muted-foreground">· {skillLevelLabel(s.level)}</span>
-                      </li>
-                    ))}
-                  </ul>
+        {/* ---- masthead: the person is the focal point ---- */}
+        <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-raised p-6 shadow-sm sm:p-9">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full opacity-60 blur-3xl"
+            style={{
+              background: `radial-gradient(circle, hsl(${lenses[0] ? getDiscipline(lenses[0].slug).hue : 255} 70% 70% / 0.35), transparent 70%)`,
+            }}
+          />
+          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-8">
+            <Avatar seed={profile.id} name={name} src={profile.avatar_url} lens={mainLens} size={120} className="self-start" />
+            <div className="grid min-w-0 flex-1 gap-3">
+              <div>
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h1 className="t-display break-words">{name}</h1>
+                  {profile.trust_level >= 1 && (
+                    <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-semibold text-ink-2">
+                      {trustLabel(profile.trust_level)}
+                    </span>
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section aria-labelledby="interests" className={card}>
-          <h2 id="interests" className="mb-3 font-heading text-lg font-semibold">Excited by</h2>
-          {interests.length === 0 && profile.looking_for.length === 0 && links.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing shared yet.</p>
-          ) : (
-            <div className="flex flex-col gap-4 text-sm">
-              {interests.length > 0 && (
-                <ul className="flex flex-wrap gap-1.5">
-                  {interests.map((t) => <li key={t} className="rounded-full bg-muted px-2.5 py-0.5 text-xs">{topicLabel(t)}</li>)}
-                </ul>
-              )}
-              {profile.looking_for.length > 0 && (
-                <p><span className="text-muted-foreground">Looking for: </span>{profile.looking_for.map((v) => LOOKING_FOR.find((l) => l.value === v)?.label ?? v).join(', ')}</p>
-              )}
-              {links.length > 0 && (
-                <ul className="flex flex-col gap-1">
-                  {links.map((l) => (
-                    <li key={l.url}><a href={l.url} rel="noopener noreferrer nofollow ugc" className="text-primary hover:underline">{l.label || hostLabel(l.url)}</a></li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </section>
-      </div>
-
-      <section aria-labelledby="ledger" className="mt-10">
-        <h2 id="ledger" className="font-heading text-lg font-semibold">What {isSelf ? 'you have' : 'they have'} done</h2>
-        <p className="mb-4 mt-1 text-sm text-muted-foreground">
-          {summary.total === 0
-            ? 'Credit shows up here when replies are accepted, needs are finished and updates are posted.'
-            : [
-                summary.replies && `${summary.replies} accepted ${summary.replies === 1 ? 'reply' : 'replies'}`,
-                summary.needs && `${summary.needs} ${summary.needs === 1 ? 'need' : 'needs'} done`,
-                summary.updates && `${summary.updates} ${summary.updates === 1 ? 'update' : 'updates'}`,
-                summary.credited && `${summary.credited} credited by maintainers`,
-              ].filter(Boolean).join(' · ')}
-        </p>
-        <ContributionLedger rows={ledger} filter={ledgerFilter} basePath={`/u/${profile.handle}`} />
-      </section>
-
-      <section aria-labelledby="endorse" className="mt-10">
-        <h2 id="endorse" className="font-heading text-lg font-semibold">Endorsements</h2>
-        <p className="mb-4 mt-1 text-sm text-muted-foreground">
-          Peers who worked alongside {isSelf ? 'you' : 'them'} can vouch for a discipline. These are counts, not rankings.
-        </p>
-        {byDisc.size === 0 ? (
-          <p className="text-sm text-muted-foreground">No endorsements yet.</p>
-        ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {[...byDisc.values()].map((g) => (
-              <li key={g.slug} className="rounded-xl border border-border/70 bg-card/50 p-4 text-sm">
-                <p className="flex items-center justify-between gap-2">
-                  <LensChip slug={g.slug} label={g.label} />
-                  <span className="text-xs text-muted-foreground">{g.items.length} {g.items.length === 1 ? 'endorsement' : 'endorsements'}</span>
+                <p className="t-small mt-1 text-ink-2">
+                  @{profile.handle}{' '}
+                  <span aria-hidden className="text-ink-3">
+                    /
+                  </span>{' '}
+                  here since {since}
                 </p>
-                <ul className="mt-2 space-y-1.5">
-                  {g.items.slice(0, 3).map((e) => (
-                    <li key={e.id} className="text-xs text-muted-foreground">
-                      <span className="text-foreground">{e.endorser?.name ?? e.endorser?.handle ?? 'A member'}</span>
-                      {e.note ? `: ${e.note}` : ''}
-                      {e.endorser_id === viewer?.id && (
-                        <form action={withdrawEndorsement} className="ml-2 inline">
-                          <input type="hidden" name="endorsement_id" value={e.id} />
-                          <input type="hidden" name="endorsee_id" value={profile.id} />
-                          <button type="submit" className="underline-offset-4 hover:text-destructive hover:underline">Withdraw</button>
-                        </form>
-                      )}
+              </div>
+              {profile.headline && <p className="t-lead max-w-[56ch]">{profile.headline}</p>}
+              {lenses.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {lenses.map((l, i) => (
+                    <LensBadge
+                      key={l.slug}
+                      slug={l.slug}
+                      label={l.label.split(' & ')[0]}
+                      size="md"
+                      variant={i === 0 ? 'filled' : 'soft'}
+                    />
+                  ))}
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-2">
+                <AvailabilityPill state={profile.availability} hours={profile.availability_hours_week} />
+                {profile.location && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin aria-hidden className="size-4" />
+                    {profile.location}
+                  </span>
+                )}
+                {mentor && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <GraduationCap aria-hidden className="size-4" />
+                    Open to mentor
+                  </span>
+                )}
+                {profile.github_username && (
+                  <a
+                    href={`https://github.com/${encodeURIComponent(profile.github_username)}`}
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 hover:text-foreground"
+                  >
+                    <GitHubIcon className="size-4" />@{profile.github_username}
+                  </a>
+                )}
+              </div>
+            </div>
+            {isSelf && (
+              <Link href="/settings" className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}>
+                <Pencil aria-hidden />
+                Edit profile
+              </Link>
+            )}
+          </div>
+        </header>
+
+        {profile.bio && (
+          <section aria-labelledby="about" className="mb-10 grid gap-3">
+            <h2 id="about" className="t-h2">
+              About
+            </h2>
+            <p className="max-w-[62ch] whitespace-pre-line text-[1.0625rem] leading-relaxed text-foreground">{profile.bio}</p>
+          </section>
+        )}
+
+        <div className="layout-rail">
+          <aside className="rail-sticky order-first grid min-w-0 gap-4 lg:order-last">
+            <Card className="px-5">
+              <h2 className="t-h4">Skills</h2>
+              {lensSkills.length === 0 ? (
+                <p className="text-sm text-ink-2">
+                  {isSelf ? 'Add your skills in settings so people can find you.' : 'No skills listed yet.'}
+                </p>
+              ) : (
+                <div className="grid gap-5">
+                  {lensSkills.map((l) => (
+                    <div key={l.slug} className="grid gap-2.5">
+                      <p className="flex items-center gap-2 text-sm font-semibold">
+                        <LensGlyph slug={l.slug} size={24} />
+                        {l.label.split(' & ')[0]}
+                      </p>
+                      <ul className="grid gap-2.5">
+                        {l.skills.map((s) => (
+                          <li
+                            key={s.skill!.id}
+                            className="grid gap-1"
+                            style={
+                              {
+                                ['--lens-h' as string]: getDiscipline(l.slug).hue,
+                              } as React.CSSProperties
+                            }
+                          >
+                            <div className="flex items-baseline justify-between gap-2 text-sm">
+                              <span>{s.skill!.label}</span>
+                              <span className="t-caption shrink-0">{skillLevelLabel(s.level)}</span>
+                            </div>
+                            <div
+                              role="meter"
+                              aria-label={`${s.skill!.label}: ${skillLevelLabel(s.level)}`}
+                              aria-valuemin={0}
+                              aria-valuemax={4}
+                              aria-valuenow={s.level}
+                              className="flex gap-1"
+                            >
+                              {[1, 2, 3, 4].map((n) => (
+                                <span
+                                  key={n}
+                                  className={cn(
+                                    'h-1.5 flex-1 rounded-full',
+                                    n <= s.level
+                                      ? 'bg-[hsl(var(--lens-h)_55%_42%)] dark:bg-[hsl(var(--lens-h)_65%_65%)]'
+                                      : 'bg-sunken ring-1 ring-inset ring-border',
+                                  )}
+                                />
+                              ))}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {(interests.length > 0 || profile.looking_for.length > 0 || links.length > 0) && (
+              <Card variant="sunken" className="px-5">
+                {interests.length > 0 && (
+                  <div className="grid gap-2">
+                    <h2 className="t-h4">Excited by</h2>
+                    <ul className="flex flex-wrap gap-1.5">
+                      {interests.map((t) => (
+                        <li key={t}>
+                          <Tag>{topicLabel(t)}</Tag>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {profile.looking_for.length > 0 && (
+                  <div className="grid gap-2">
+                    <h2 className="t-h4">Looking for</h2>
+                    <ul className="flex flex-wrap gap-1.5">
+                      {profile.looking_for.map((v) => (
+                        <li
+                          key={v}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium"
+                        >
+                          <HandHeart aria-hidden className="size-3.5 text-primary" />
+                          {LOOKING_FOR.find((l) => l.value === v)?.label ?? v}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {links.length > 0 && (
+                  <div className="grid gap-2">
+                    <h2 className="t-h4">Elsewhere</h2>
+                    <ul className="grid gap-1.5 text-sm">
+                      {links.map((l) => (
+                        <li key={l.url}>
+                          <a
+                            href={l.url}
+                            rel="noopener noreferrer nofollow ugc"
+                            className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline"
+                          >
+                            <Globe aria-hidden className="size-3.5" />
+                            {l.label || hostLabel(l.url)}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </Card>
+            )}
+          </aside>
+          <div className="grid min-w-0 gap-12">
+            {/* ---- contribution ledger: what they did, never a rank ---- */}
+            <section aria-labelledby="ledger" className="grid gap-5">
+              <div className="grid gap-1">
+                <h2 id="ledger" className="t-h2">
+                  Contribution ledger
+                </h2>
+                <p className="t-small text-ink-2">
+                  What {isSelf ? 'you have' : 'they have'} done, in the order it happened. No scores, no streaks.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-x-6 gap-y-5 rounded-xl border border-border bg-card p-5 sm:grid-cols-4">
+                <Stat label="Replies accepted" value={summary.replies} />
+                <Stat label="Needs finished" value={summary.needs} />
+                <Stat label="Updates posted" value={summary.updates} />
+                <Stat label="Credited by maintainers" value={summary.credited} />
+              </div>
+              <ContributionLedger rows={ledger} filter={ledgerFilter} basePath={`/u/${profile.handle}`} />
+            </section>
+
+            {/* ---- credentials ---- */}
+            {hasPeerNote && (
+              <section aria-labelledby="creds" className="grid gap-3">
+                <h2 id="creds" className="t-h2">
+                  Credentials
+                </h2>
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {attestations.map((a) => {
+                    const verified = a.status === 'verified';
+                    const Icon = verified ? BadgeCheck : a.status === 'pending_verification' ? ShieldQuestion : ShieldAlert;
+                    return (
+                      <li
+                        key={a.id}
+                        className={cn(
+                          'flex items-start gap-3 rounded-xl border p-3.5',
+                          verified ? 'border-success/30 bg-success-soft' : 'border-border bg-card',
+                        )}
+                      >
+                        <Icon aria-hidden className={cn('mt-0.5 size-5 shrink-0', verified ? 'text-success' : 'text-ink-3')} />
+                        <div className="min-w-0 text-sm">
+                          <p className="font-semibold">{a.title}</p>
+                          <p className="t-caption">
+                            {a.discipline?.label}
+                            {a.issuer ? `, ${a.issuer}` : ''}
+                          </p>
+                          <p className={cn('mt-1 text-xs font-semibold', verified ? 'text-success' : 'text-ink-2')}>
+                            {verified
+                              ? 'Verified by build4good'
+                              : a.status === 'pending_verification'
+                                ? 'Self-declared, verification requested'
+                                : 'Self-declared'}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="t-caption max-w-[62ch]">
+                  Share as a peer. A badge shows a credential, not advice for your situation. Contributions under a professional
+                  lens are general input and do not create a professional-client relationship.
+                </p>
+              </section>
+            )}
+
+            {/* ---- endorsements grouped by discipline ---- */}
+            <section aria-labelledby="endorse" className="grid gap-4">
+              <div className="grid gap-1">
+                <h2 id="endorse" className="t-h2">
+                  Endorsements
+                </h2>
+                <p className="t-small max-w-[62ch] text-ink-2">
+                  Peers who worked alongside {isSelf ? 'you' : 'them'} can vouch for a discipline. These are counts, not rankings.
+                </p>
+              </div>
+              {byDisc.size === 0 ? (
+                <p className="rounded-xl border border-dashed border-input px-5 py-6 text-sm text-ink-2">
+                  No endorsements yet. They appear after peers have worked with {isSelf ? 'you' : 'them'} in a thread.
+                </p>
+              ) : (
+                <ul className="grid gap-4 sm:grid-cols-2">
+                  {[...byDisc.values()].map((g) => (
+                    <li
+                      key={g.slug}
+                      style={
+                        {
+                          ['--lens-h' as string]: getDiscipline(g.slug).hue,
+                        } as React.CSSProperties
+                      }
+                      className="grid gap-3 rounded-xl border border-border border-l-4 border-l-[hsl(var(--lens-h)_55%_45%)] bg-card p-4 text-sm"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <LensBadge slug={g.slug} label={g.label.split(' & ')[0]} />
+                        <span className="flex items-center gap-2">
+                          <AvatarStack
+                            size={24}
+                            max={4}
+                            people={g.items.map((e) => ({
+                              seed: e.endorser?.handle ?? e.endorser?.name ?? e.id,
+                              name: e.endorser?.name ?? e.endorser?.handle ?? 'A member',
+                            }))}
+                          />
+                          <span className="t-caption t-num">{g.items.length}</span>
+                        </span>
+                      </div>
+                      <ul className="grid gap-2">
+                        {g.items.slice(0, 3).map((e) => (
+                          <li key={e.id} className="text-[0.8125rem] leading-snug text-ink-2">
+                            <span className="font-semibold text-foreground">
+                              {e.endorser?.name ?? e.endorser?.handle ?? 'A member'}
+                            </span>
+                            {e.note ? (
+                              <>
+                                {' '}
+                                {'\u2014'} {e.note}
+                              </>
+                            ) : null}
+                            {e.endorser_id === viewer?.id && (
+                              <form action={withdrawEndorsement} className="ml-2 inline">
+                                <input type="hidden" name="endorsement_id" value={e.id} />
+                                <input type="hidden" name="endorsee_id" value={profile.id} />
+                                <button type="submit" className="underline underline-offset-4 hover:text-destructive">
+                                  Withdraw
+                                </button>
+                              </form>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
                     </li>
                   ))}
                 </ul>
-              </li>
-            ))}
-          </ul>
-        )}
+              )}
 
-        {viewer && !isSelf && endorsable.length > 0 && (
-          <details className="mt-4 rounded-xl border border-border/70 p-4">
-            <summary className="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">Endorse {name}</summary>
-            <form action={endorse} className="mt-3 grid gap-3">
-              <input type="hidden" name="endorsee_id" value={profile.id} />
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="endorse-disc" className="text-sm">For which discipline?</label>
-                <select id="endorse-disc" name="discipline_id" required className={inputCls}>
-                  {endorsable.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="endorse-note" className="text-sm">What did you see them do? <span className="text-muted-foreground">(optional)</span></label>
-                <textarea id="endorse-note" name="note" maxLength={280} rows={2} className={textareaCls} />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                You can endorse people you worked with or replied alongside in the same thread. Limit: 10 a day.
-              </p>
-              <div><button type="submit" className={primaryBtn}>Add endorsement</button></div>
-            </form>
-          </details>
-        )}
-      </section>
-
-      <section aria-labelledby="ideas" className="mt-10">
-        <h2 id="ideas" className="mb-3 font-heading text-lg font-semibold">Ideas</h2>
-        {ideas.length === 0 && roles.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No ideas yet.</p>
-        ) : (
-          <>
-            {ideas.length > 0 && (
-              <ul className="flex flex-col gap-3">
-                {ideas.map((p) => (
-                  <li key={p.slug} className="rounded-xl border border-border/70 bg-card/50 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <Link href={ideaHref(p.slug)} className="font-medium hover:text-primary">{p.title}</Link>
-                      <span className="shrink-0 text-xs text-muted-foreground">{STATUS_LABELS[p.status as ProjectStatus] ?? p.status}</span>
+              {viewer && !isSelf && endorsable.length > 0 && (
+                <details className="group rounded-xl border border-border bg-sunken p-4">
+                  <summary className="cursor-pointer text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+                    Endorse {name}
+                  </summary>
+                  <form action={endorse} className="mt-4 grid gap-4">
+                    <input type="hidden" name="endorsee_id" value={profile.id} />
+                    <Field label="For which discipline?" htmlFor="endorse-disc">
+                      <Select id="endorse-disc" name="discipline_id" required>
+                        {endorsable.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field
+                      label="What did you see them do? (optional)"
+                      htmlFor="endorse-note"
+                      hint="You can endorse people you worked with or replied alongside in the same thread. Limit: 10 a day."
+                    >
+                      <Textarea id="endorse-note" name="note" maxLength={280} rows={2} />
+                    </Field>
+                    <div>
+                      <Button type="submit">Add endorsement</Button>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{p.summary}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {roles.length > 0 && (
-              <ul className="mt-4 flex flex-wrap gap-2">
-                {roles.map((r) => (
-                  <li key={`${r.project!.slug}-${r.role}`}>
-                    <Link href={ideaHref(r.project!.slug)} className="inline-flex items-center gap-2 rounded-full border border-border/70 px-3 py-1 text-sm hover:border-primary/40">
-                      {r.project!.title}
-                      <span className="text-xs text-muted-foreground">{r.role === 'maintainer' ? 'maintainer' : 'fact editor'}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </section>
+                  </form>
+                </details>
+              )}
+            </section>
 
-      {viewer && !isSelf && (
-        <details className="mt-12 text-sm">
-          <summary className="inline-flex cursor-pointer items-center gap-1.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-            <Flag aria-hidden="true" className="size-3.5" />
-            Report this profile
-          </summary>
-          <form action={reportUser} className="mt-3 grid max-w-md gap-3 rounded-xl border border-border/70 p-4">
-            <input type="hidden" name="user_id" value={profile.id} />
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="rep-cat" className="text-sm">What is wrong?</label>
-              <select id="rep-cat" name="category" className={inputCls}>
-                <option value="spam">Spam</option>
-                <option value="harassment">Harassment</option>
-                <option value="impersonation">Impersonation</option>
-                <option value="false_credentials">False credentials</option>
-                <option value="unsafe_advice">Unsafe advice</option>
-                <option value="privacy">Privacy</option>
-                <option value="other">Something else</option>
-              </select>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="rep-reason" className="text-sm">Tell the moderators more</label>
-              <textarea id="rep-reason" name="reason" required maxLength={500} rows={3} className={textareaCls} />
-            </div>
-            <div><button type="submit" className={ghostBtn}>Send report</button></div>
-          </form>
-        </details>
-      )}
-      {professionalLens && (
-        <p className="mt-10 text-xs text-muted-foreground">
-          Replies under legal, architecture, health or funding lenses are volunteered peer input. Check with a licensed professional before relying on them.
-        </p>
-      )}
-    </main>
+            {/* ---- ideas ---- */}
+            <section aria-labelledby="ideas" className="grid gap-4">
+              <h2 id="ideas" className="t-h2">
+                Ideas
+              </h2>
+              {ideas.length === 0 && roles.length === 0 ? (
+                <EmptyState
+                  compact
+                  art="threads"
+                  title="No ideas yet"
+                  description={
+                    isSelf
+                      ? 'Post a small idea and let a few lenses look at it.'
+                      : 'When they post or maintain an idea it will show up here.'
+                  }
+                  action={
+                    isSelf ? (
+                      <Link href="/projects/new" className={buttonVariants()}>
+                        Post an idea
+                      </Link>
+                    ) : undefined
+                  }
+                />
+              ) : (
+                <>
+                  {ideas.length > 0 && (
+                    <ul className="grid gap-3">
+                      {ideas.map((p) => (
+                        <li
+                          key={p.slug}
+                          className="lift relative flex items-start gap-4 rounded-xl border border-border bg-card p-4 shadow-xs focus-within:ring-3 focus-within:ring-ring/35"
+                        >
+                          <LensRing slugs={ideaLenses.get(p.id) ?? []} size={52} />
+                          <div className="min-w-0 flex-1">
+                            <h3 className="t-h4 leading-snug">
+                              <Link
+                                href={ideaHref(p.slug)}
+                                className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+                              >
+                                {p.title}
+                              </Link>
+                            </h3>
+                            <p className="mt-1 line-clamp-2 text-sm text-ink-2">{p.summary}</p>
+                            <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-3">
+                              <StatusPill status={p.status} />
+                              <span className="t-num">
+                                {p.upvote_count} {p.upvote_count === 1 ? 'upvote' : 'upvotes'}
+                              </span>
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {roles.length > 0 && (
+                    <div className="grid gap-2">
+                      <h3 className="t-h4">Helps maintain</h3>
+                      <ul className="flex flex-wrap gap-2">
+                        {roles.map((r) => (
+                          <li key={`${r.project!.slug}-${r.role}`}>
+                            <Link
+                              href={ideaHref(r.project!.slug)}
+                              className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-sm font-medium hover:border-ring/60"
+                            >
+                              {r.project!.title}
+                              <span className="t-caption">{r.role === 'maintainer' ? 'maintainer' : 'fact editor'}</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+
+            {professionalLens && (
+              <p className="t-caption max-w-[62ch]">
+                Replies under legal, architecture, health or funding lenses are volunteered peer input. Check with a licensed
+                professional before relying on them.
+              </p>
+            )}
+
+            {viewer && !isSelf && (
+              <details className="text-sm">
+                <summary className="inline-flex cursor-pointer items-center gap-1.5 text-ink-3 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                  <Flag aria-hidden className="size-3.5" />
+                  Report this profile
+                </summary>
+                <form action={reportUser} className="mt-3 grid max-w-md gap-4 rounded-xl border border-border bg-sunken p-4">
+                  <input type="hidden" name="user_id" value={profile.id} />
+                  <Field label="What is wrong?" htmlFor="rep-cat">
+                    <Select id="rep-cat" name="category">
+                      <option value="spam">Spam</option>
+                      <option value="harassment">Harassment</option>
+                      <option value="impersonation">Impersonation</option>
+                      <option value="false_credentials">False credentials</option>
+                      <option value="unsafe_advice">Unsafe advice</option>
+                      <option value="privacy">Privacy</option>
+                      <option value="other">Something else</option>
+                    </Select>
+                  </Field>
+                  <Field label="Tell the moderators more" htmlFor="rep-reason">
+                    <Textarea id="rep-reason" name="reason" required maxLength={500} rows={3} />
+                  </Field>
+                  <div>
+                    <Button type="submit" variant="outline">
+                      Send report
+                    </Button>
+                  </div>
+                </form>
+              </details>
+            )}
+          </div>
+        </div>
+      </Container>
+    </PageShell>
   );
 }

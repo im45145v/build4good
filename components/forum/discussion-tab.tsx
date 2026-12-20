@@ -1,10 +1,13 @@
 import Link from 'next/link';
-import { Plus, Sparkles } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { createClient } from '@/lib/supabase/server';
 import ThreadFiltersBar from '@/components/forum/thread-filters';
-import ThreadRow, { type ThreadSummary } from '@/components/forum/thread-row';
+import ThreadRow, { type ThreadParticipant, type ThreadSummary } from '@/components/forum/thread-row';
 import { getDisciplineMaps, PERSON_SELECT, ALL_LENS_SLUGS } from '@/lib/forum/data';
 import { previewText } from '@/lib/forum/templates';
+import { personName, type PersonLite } from '@/lib/forum/types';
 import {
   applyThreadFilters,
   cursorFor,
@@ -68,11 +71,11 @@ export default async function DiscussionTab({
           .eq('is_op', true),
         supabase
           .from('posts')
-          .select('thread_id, lens_discipline_id')
+          .select(`thread_id, lens_discipline_id, author_id, author:users!posts_author_id_fkey(${PERSON_SELECT})`)
           .in('thread_id', ids)
-          .not('lens_discipline_id', 'is', null)
           .is('hidden_at', null)
           .is('deleted_at', null)
+          .order('created_at')
           .limit(1000),
       ])
     : [{ data: [] }, { data: [] }];
@@ -85,12 +88,26 @@ export default async function DiscussionTab({
     });
   }
   const lensesByThread = new Map<string, string[]>();
-  for (const p of (lensRes.data ?? []) as { thread_id: string; lens_discipline_id: number }[]) {
-    const slug = maps.idToSlug.get(p.lens_discipline_id);
-    if (!slug) continue;
-    const list = lensesByThread.get(p.thread_id) ?? [];
-    if (!list.includes(slug)) list.push(slug);
-    lensesByThread.set(p.thread_id, list);
+  const peopleByThread = new Map<string, Map<string, ThreadParticipant>>();
+  type PostLens = {
+    thread_id: string;
+    lens_discipline_id: number | null;
+    author_id: string | null;
+    author: PersonLite | null;
+  };
+  for (const p of (lensRes.data ?? []) as unknown as PostLens[]) {
+    const slug = p.lens_discipline_id != null ? maps.idToSlug.get(p.lens_discipline_id) : undefined;
+    if (slug) {
+      const list = lensesByThread.get(p.thread_id) ?? [];
+      if (!list.includes(slug)) list.push(slug);
+      lensesByThread.set(p.thread_id, list);
+    }
+    if (p.author_id) {
+      const m = peopleByThread.get(p.thread_id) ?? new Map<string, ThreadParticipant>();
+      if (!m.has(p.author_id))
+        m.set(p.author_id, { id: p.author_id, name: personName(p.author), avatar_url: p.author?.avatar_url ?? null });
+      peopleByThread.set(p.thread_id, m);
+    }
   }
 
   const summaries: ThreadSummary[] = rows.map((r) => {
@@ -101,6 +118,7 @@ export default async function DiscussionTab({
       preview: previewText(op?.body ?? ''),
       opLens: op?.lens ?? null,
       lenses: lensesByThread.get(r.id) ?? [],
+      participants: [...(peopleByThread.get(r.id)?.values() ?? [])].slice(0, 6),
     };
   });
 
@@ -108,60 +126,59 @@ export default async function DiscussionTab({
   const newThreadHref = `/projects/${project.slug}/t/new`;
   const nextCursor = hasMore ? encodeCursor(cursorFor(filters.sort, pageRows[pageRows.length - 1])) : null;
 
+  const startHref = userId ? newThreadHref : `/login?next=${encodeURIComponent(newThreadHref)}`;
+  const total = summaries.length;
+
   return (
     <section aria-labelledby="discussion-heading">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="discussion-heading" className="font-heading text-xl font-semibold">
-          Discussion
-        </h2>
-        <Link
-          href={userId ? newThreadHref : `/login?next=${encodeURIComponent(newThreadHref)}`}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          <Plus className="size-4" aria-hidden />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="discussion-heading" className="t-h2">
+            Discussion
+          </h2>
+          <p className="t-caption mt-1">Each thread is a question put to the table. Answer from where you stand.</p>
+        </div>
+        <Link href={startHref} className={buttonVariants({ size: 'lg' })}>
+          <Plus aria-hidden className="size-4" />
           Start a thread
         </Link>
       </div>
 
-      <div className="mt-4">
+      <div className="mt-5">
         <ThreadFiltersBar slug={project.slug} filters={filters} presentLenses={presentLenses} />
       </div>
 
-      {summaries.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-border bg-card/30 px-6 py-10 text-center">
-          <Sparkles className="mx-auto size-6 text-primary" aria-hidden />
-          {filtered ? (
-            <>
-              <p className="mt-3 font-medium">No threads match these filters.</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Try another lens or type, or{' '}
-                <Link
-                  href={threadListHref(project.slug, { type: null, lens: null, sort: 'active' })}
-                  className="text-primary hover:underline"
-                >
-                  clear the filters
-                </Link>
-                .
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="mt-3 font-medium">Nobody has spoken yet. Start the first thread.</p>
-              <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                A lens is your professional angle: law, design, code, care, funding. Ask a question or
-                share what you see from where you stand.
-              </p>
-              <Link
-                href={userId ? newThreadHref : `/login?next=${encodeURIComponent(newThreadHref)}`}
-                className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-border/70 px-4 text-sm font-medium hover:border-primary/40 hover:bg-muted"
-              >
+      {total === 0 ? (
+        filtered ? (
+          <EmptyState
+            className="mt-5"
+            art="no-results"
+            title="No threads match these filters"
+            description="Try another lens or type."
+            action={
+              <Link href={threadListHref(project.slug, { type: null, lens: null, sort: 'active' })} className={buttonVariants({ variant: 'outline' })}>
+                Clear the filters
+              </Link>
+            }
+          />
+        ) : (
+          <EmptyState
+            className="mt-5"
+            art="threads"
+            title="Nobody has spoken yet. Start the first thread."
+            description="A lens is your professional angle: law, design, code, care, funding. Ask a question or share what you see from where you stand."
+            action={
+              <Link href={startHref} className={buttonVariants()}>
                 Add your lens
               </Link>
-            </>
-          )}
-        </div>
+            }
+          />
+        )
       ) : (
-        <ul className="mt-5 space-y-2.5" aria-label="Threads">
+        <ul
+          className="stagger mt-5 divide-y divide-dashed divide-input overflow-hidden rounded-xl border border-border bg-card shadow-xs"
+          aria-label="Threads"
+        >
           {summaries.map((t) => (
             <ThreadRow key={t.id} thread={t} slug={project.slug} />
           ))}
@@ -171,20 +188,14 @@ export default async function DiscussionTab({
       {(nextCursor || filters.cursor) && (
         <nav aria-label="Thread pages" className="mt-6 flex items-center justify-between text-sm">
           {filters.cursor ? (
-            <Link
-              href={threadListHref(project.slug, filters)}
-              className="min-h-10 py-2 text-primary hover:underline"
-            >
+            <Link href={threadListHref(project.slug, filters)} className={buttonVariants({ variant: 'ghost' })}>
               Back to newest
             </Link>
           ) : (
             <span />
           )}
           {nextCursor && (
-            <Link
-              href={threadListHref(project.slug, filters, { cursor: nextCursor })}
-              className="min-h-10 rounded-xl border border-border/70 px-4 py-2 font-medium hover:border-primary/40 hover:bg-muted"
-            >
+            <Link href={threadListHref(project.slug, filters, { cursor: nextCursor })} className={buttonVariants({ variant: 'outline' })}>
               Older threads
             </Link>
           )}

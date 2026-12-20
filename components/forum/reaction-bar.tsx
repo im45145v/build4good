@@ -95,15 +95,24 @@ export default function ReactionBar({
             disabled={isOwn}
             title={isOwn ? 'You cannot react to your own post' : label}
             className={cn(
-              'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors motion-reduce:transition-none disabled:cursor-default',
+              'group/r inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95 motion-reduce:transition-none disabled:cursor-default',
               pressed
-                ? 'border-primary/50 bg-primary/15 text-foreground'
-                : 'border-border/70 text-muted-foreground hover:border-primary/40 hover:text-foreground disabled:hover:border-border/70 disabled:hover:text-muted-foreground'
+                ? 'bg-primary-soft text-primary-soft-foreground ring-1 ring-primary/30'
+                : 'bg-sunken text-ink-2 ring-1 ring-transparent hover:bg-primary-soft hover:text-primary-soft-foreground disabled:hover:bg-sunken disabled:hover:text-ink-2'
             )}
           >
-            <Icon className="size-3.5" aria-hidden />
+            <Icon className={cn('size-3.5', pressed && 'fill-current/20')} aria-hidden />
             {label}
-            {n > 0 && <span className="tabular-nums">{n}</span>}
+            {n > 0 && (
+              <span
+                className={cn(
+                  'rounded-full px-1.5 text-[0.6875rem] leading-4 t-num',
+                  pressed ? 'bg-primary/15' : 'bg-foreground/8'
+                )}
+              >
+                {n}
+              </span>
+            )}
           </button>
         );
       })}

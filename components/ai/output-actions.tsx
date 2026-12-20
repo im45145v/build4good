@@ -34,10 +34,10 @@ export function OutputActions({
     });
   }
 
-  const btn = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50';
+  const btn = 'inline-flex min-h-9 items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-xs font-semibold transition-colors hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/45';
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="About this AI output">
-      <span className="text-xs text-muted-foreground">Was this useful?</span>
+      <span className="text-xs text-ink-2">Was this useful?</span>
       {signedIn ? (
         <>
           <button type="button" className={btn} aria-pressed={rating === 1} disabled={pending} onClick={() => rate(1)}>
@@ -50,13 +50,13 @@ export function OutputActions({
             <Flag className="size-3.5" aria-hidden /> Report
           </button>
         </>
-      ) : <span className="text-xs text-muted-foreground">Sign in to rate or report.</span>}
+      ) : <span className="text-xs text-ink-2">Sign in to rate or report.</span>}
       {canManage && (
         <button type="button" className={`${btn} text-destructive`} disabled={pending} onClick={remove}>
           <Trash2 className="size-3.5" aria-hidden /> Delete
         </button>
       )}
-      {msg && <span role="status" className={`text-xs ${msg.ok ? 'text-muted-foreground' : 'text-destructive'}`}>{msg.text}</span>}
+      {msg && <span role="status" className={`text-xs ${msg.ok ? 'text-ink-2' : 'text-destructive'}`}>{msg.text}</span>}
     </div>
   );
 }

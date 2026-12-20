@@ -73,3 +73,23 @@ export function toCard(
     interests,
   };
 }
+
+/** Which lenses have posted on each idea (drives the LensRing on cards). Quietly empty on error. */
+export async function loadIdeaLenses(supabase: SupabaseClient, projectIds: string[]): Promise<Map<string, string[]>> {
+  const map = new Map<string, string[]>();
+  if (!projectIds.length) return map;
+  const [discRes, postRes] = await Promise.all([
+    supabase.from('disciplines').select('id, slug'),
+    supabase.from('posts').select('project_id, lens_discipline_id').in('project_id', projectIds).not('lens_discipline_id', 'is', null),
+  ]);
+  if (discRes.error || postRes.error) return map;
+  const slugOf = new Map(((discRes.data ?? []) as { id: number; slug: string }[]).map((d) => [d.id, d.slug]));
+  for (const r of (postRes.data ?? []) as { project_id: string; lens_discipline_id: number }[]) {
+    const s = slugOf.get(r.lens_discipline_id);
+    if (!s) continue;
+    const arr = map.get(r.project_id) ?? [];
+    if (!arr.includes(s)) arr.push(s);
+    map.set(r.project_id, arr);
+  }
+  return map;
+}

@@ -16,11 +16,11 @@ export default function ActivityTimeline({
   if (entries.length === 0) return null;
 
   return (
-    <section aria-labelledby="activity-heading" className="mt-12">
-      <h2 id="activity-heading" className="font-heading text-xl font-semibold">
+    <section aria-labelledby="activity-heading">
+      <h2 id="activity-heading" className="t-h2">
         Activity
       </h2>
-      <ol className="relative mt-5 space-y-5 border-l border-border/70 pl-6">
+      <ol className="relative mt-5 space-y-5 border-l-2 border-dashed border-input pl-7">
         {entries.map((entry) => {
           const { who, text, system } = describeActivity(entry, userNames);
           const autoPromoted = entry.action === 'auto_promoted';
@@ -29,14 +29,14 @@ export default function ActivityTimeline({
               <span
                 aria-hidden
                 className={cn(
-                  'absolute -left-[31px] top-0.5 flex size-4 items-center justify-center rounded-full border bg-background',
-                  system ? 'border-primary/60 text-primary' : 'border-border'
+                  'absolute -left-[38px] top-0 flex size-5 items-center justify-center rounded-full border-2 bg-background',
+                  system ? 'border-marker bg-marker-soft text-marker-foreground' : 'border-primary/50'
                 )}
               >
                 {system ? (
                   <Bot className="size-2.5" />
                 ) : (
-                  <span className="size-1.5 rounded-full bg-muted-foreground" />
+                  <span className="size-1.5 rounded-full bg-primary" />
                 )}
               </span>
               <p className="text-sm leading-snug">
@@ -47,14 +47,14 @@ export default function ActivityTimeline({
                 ) : (
                   <>
                     <span className="font-medium">{who}</span>{' '}
-                    <span className="text-muted-foreground">{text}</span>
+                    <span className="text-ink-2">{text}</span>
                   </>
                 )}
               </p>
               <time
                 dateTime={entry.created_at}
                 title={new Date(entry.created_at).toUTCString()}
-                className="text-xs text-muted-foreground"
+                className="t-caption"
               >
                 {relativeTime(entry.created_at)}
               </time>

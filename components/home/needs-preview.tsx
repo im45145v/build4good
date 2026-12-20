@@ -1,6 +1,10 @@
 import Link from 'next/link';
 import { Clock } from 'lucide-react';
-import HomeLensChip from '@/components/home/lens-chip';
+import { LensGlyph } from '@/components/brand/lens-motifs';
+import { EmptyState } from '@/components/ui/empty-state';
+import { buttonVariants } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
+import { getDiscipline } from '@/lib/disciplines';
 import type { NeedPreview } from '@/lib/home/data';
 
 function size(n: Pick<NeedPreview, 'est_hours_total' | 'est_hours_week'>): string {
@@ -12,38 +16,45 @@ function size(n: Pick<NeedPreview, 'est_hours_total' | 'est_hours_week'>): strin
   return 'a longer commitment';
 }
 
+/** Open needs as compact rows: lens glyph, the ask, the project, and a time chip. */
 export default function NeedsPreview({ needs, disciplines }: { needs: NeedPreview[]; disciplines: { id: number; slug: string }[] }) {
   if (needs.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-border/70 p-6 text-sm text-muted-foreground">
-        No open needs right now. <Link href="/projects/new" className="text-primary underline-offset-4 hover:underline">Post an idea</Link> and ask for something specific.
-      </p>
+      <EmptyState
+        compact
+        art="needs"
+        title="No open needs right now"
+        description="Post an idea and ask for something specific, like a 30 minute review."
+        action={<Link href="/projects/new" className={buttonVariants({ size: 'sm' })}>Post an idea</Link>}
+      />
     );
   }
   const slugById = new Map(disciplines.map((d) => [d.id, d.slug]));
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="rounded-xl border border-border bg-card">
       {needs.map((n) => {
         const proj = Array.isArray(n.projects) ? (n.projects as unknown as { slug: string; title: string }[])[0] : n.projects;
+        const lens = slugById.get(n.discipline_id) ?? 'general';
         return (
-          <li key={n.id} className="rounded-2xl border border-border/70 bg-card/50 p-4 transition-colors hover:border-primary/40">
-            <div className="flex items-center justify-between gap-2">
-              <HomeLensChip slug={slugById.get(n.discipline_id) ?? 'general'} />
-              {n.urgency === 'high' && <span className="text-xs font-medium text-destructive">Time-sensitive</span>}
+          <li key={n.id} className="relative flex items-center gap-3 border-b border-dashed border-input px-4 py-3 transition-colors last:border-b-0 hover:bg-sunken/70 focus-within:bg-sunken/70">
+            <LensGlyph slug={lens} size={36} />
+            <div className="min-w-0 flex-1">
+              <h3 className="t-h4 truncate">
+                <Link
+                  href={proj ? `/projects/${encodeURIComponent(proj.slug)}?tab=needs&need=${n.id}` : '/needs'}
+                  className="after:absolute after:inset-0 after:content-[''] hover:text-primary focus-visible:outline-none"
+                >
+                  {n.title}
+                </Link>
+              </h3>
+              <p className="t-caption truncate">
+                {getDiscipline(lens).short} lens{proj && <> · {proj.title}</>}
+              </p>
             </div>
-            <h3 className="mt-2 font-medium leading-snug">
-              <Link
-                href={proj ? `/projects/${encodeURIComponent(proj.slug)}?tab=needs&need=${n.id}` : '/needs'}
-                className="hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {n.title}
-              </Link>
-            </h3>
-            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Clock aria-hidden="true" className="size-3.5" />
-              {size(n)}
-              {proj && <span className="truncate">· {proj.title}</span>}
-            </p>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <Chip icon={<Clock aria-hidden />} className="font-medium">{size(n)}</Chip>
+              {n.urgency === 'high' && <Chip tone="warning">Time-sensitive</Chip>}
+            </div>
           </li>
         );
       })}

@@ -1,8 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CheckCircle2, ChevronLeft, Lock, Pin } from 'lucide-react';
+import { CheckCircle2, Gavel, Lock, MessageSquarePlus, Pin } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
+import { Alert } from '@/components/ui/alert';
+import { buttonVariants } from '@/components/ui/button';
+import { Breadcrumbs } from '@/components/ui/breadcrumbs';
+import { Card } from '@/components/ui/card';
+import { Container, PageShell } from '@/components/ui/layout';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Avatar } from '@/components/brand/avatar';
+import { LensRing } from '@/components/brand/lens-motifs';
+import { StatusBadge } from '@/components/project/status';
 import LensBadge from '@/components/forum/lens-badge';
 import PostCard, { type PostContext, type PostView } from '@/components/forum/post-card';
 import ReplyComposer from '@/components/forum/reply-composer';
@@ -18,7 +27,8 @@ import {
   getPrimaryLensSlug,
   PERSON_SELECT,
 } from '@/lib/forum/data';
-import { pickDefaultLens } from '@/lib/forum/lens';
+import { lensNeedsDisclaimer, pickDefaultLens } from '@/lib/forum/lens';
+import { getDiscipline } from '@/lib/disciplines';
 import { THREAD_TYPE_LABELS, isAnswerable, previewText } from '@/lib/forum/templates';
 import { personName, type PostRow, type ThreadRow } from '@/lib/forum/types';
 import { UUID_PATTERN } from '@/lib/actions/errors';
@@ -37,7 +47,7 @@ async function loadThread(slug: string, threadId: string) {
   const supabase = await createClient();
   const { data: project } = await supabase
     .from('projects')
-    .select('id, slug, title, summary')
+    .select('id, slug, title, summary, status')
     .eq('slug', slug)
     .maybeSingle();
   if (!project) return null;
@@ -146,6 +156,8 @@ export default async function ThreadPage({ params }: { params: Params }) {
       lens: p.lens_discipline_id != null ? (maps.idToSlug.get(p.lens_discipline_id) ?? null) : null,
       createdAt: p.created_at,
       editedAt: p.edited_at,
+      authorId: p.author_id,
+      authorAvatar: author?.avatar_url ?? null,
       authorName: p.author_id ? personName(author) : 'Earlier commenter',
       authorHandle: author?.handle ?? null,
       authorHeadline: author?.headline ?? null,
@@ -219,141 +231,240 @@ export default async function ThreadPage({ params }: { params: Params }) {
     ...(op && !op.hidden_at ? { text: previewText(op.body, 500) } : {}),
   };
 
+  // Who is in this thread: distinct visible authors (with the lens they spoke from) and lenses used.
+  const people = new Map<string, { id: string; name: string; avatar: string | null; lens: string | null; posts: number }>();
+  const lensesUsed: string[] = [];
+  for (const p of posts) {
+    if (p.hidden_at || p.deleted_at) continue;
+    const lens = p.lens_discipline_id != null ? (maps.idToSlug.get(p.lens_discipline_id) ?? null) : null;
+    if (lens && !lensesUsed.includes(lens)) lensesUsed.push(lens);
+    if (!p.author_id) continue;
+    const a = (p as unknown as { author: PostRow['author'] }).author;
+    const cur = people.get(p.author_id);
+    if (cur) {
+      cur.posts += 1;
+      cur.lens ??= lens;
+    } else {
+      people.set(p.author_id, { id: p.author_id, name: personName(a), avatar: a?.avatar_url ?? null, lens, posts: 1 });
+    }
+  }
+  const professionalLenses = lensesUsed.filter((l) => lensNeedsDisclaimer(l));
+  const canReplyHere = !ctx.locked;
+  const isDecision = !thread.is_legacy && /^decision\b/i.test(thread.title);
+
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
-      />
-
-      <Link
-        href={`/projects/${slug}`}
-        className="inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ChevronLeft className="size-4" aria-hidden />
-        Back to discussion
-      </Link>
-
-      {thread.hidden_at && (
-        <p role="note" className="mt-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
-          This thread is held for a quick moderator check, so only you can see it for now.
-        </p>
-      )}
-
-      <header className="mt-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <LensBadge slug={opLens ?? 'general'} size="md" />
-          <span className="text-sm text-muted-foreground">{typeLabel}</span>
-          {thread.pinned && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-              <Pin className="size-3" aria-hidden /> Pinned
-            </span>
-          )}
-          {resolved && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-              <CheckCircle2 className="size-3" aria-hidden />
-              {thread.accepted_post_id ? 'Answered' : 'Resolved'}
-            </span>
-          )}
-          {thread.locked && (
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <Lock className="size-3" aria-hidden /> Locked
-            </span>
-          )}
-        </div>
-        <h1 className="mt-2 font-heading text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">
-          {title}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {thread.is_legacy ? (
-            'Comments posted before threaded discussions existed.'
-          ) : (
-            <>
-              Started by {personName(author)}
-              {author?.headline ? ` (${author.headline})` : ''}{' '}
-              <time dateTime={thread.created_at} suppressHydrationWarning>
-                {relativeTime(thread.created_at)}
-              </time>
-            </>
-          )}
-          {' · '}in{' '}
-          <Link href={`/projects/${slug}`} className="hover:text-foreground hover:underline">
-            {project.title}
-          </Link>
-        </p>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <ToggleButton
-            kind="follow-thread"
-            id={thread.id}
-            initial={Boolean(followRes.data)}
-            nextPath={nextPath}
-            signedIn={Boolean(user)}
-          />
-          <ToggleButton
-            kind="bookmark-thread"
-            id={thread.id}
-            initial={Boolean(bookmarkRes.data)}
-            nextPath={nextPath}
-            signedIn={Boolean(user)}
-          />
-          <FlagButton itemType="thread" itemId={thread.id} />
-        </div>
-        <div className="mt-3">
-          <ThreadControls
-            threadId={thread.id}
-            pinned={thread.pinned}
-            locked={thread.locked}
-            resolved={resolved}
-            canManage={canManage}
-            canResolve={isOwner || canManage}
-          />
-        </div>
-      </header>
-
-      <div className="mt-8 space-y-4">
-        {op ? (
-          <PostCard post={toView(op)} ctx={ctx} />
-        ) : (
-          <p className="rounded-xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
-            The opening post is not available.
-          </p>
-        )}
-      </div>
-
-      <section aria-labelledby="replies-heading" className="mt-10">
-        <h2 id="replies-heading" className="font-heading text-lg font-semibold">
-          {thread.reply_count} {thread.reply_count === 1 ? 'reply' : 'replies'}
-        </h2>
-        {ordered.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
-            No replies yet. Be the first to add your lens.
-          </p>
-        ) : (
-          <div className="mt-4 space-y-4">
-            {ordered.map((p) => (
-              <PostCard
-                key={p.id}
-                post={toView(p)}
-                replies={(childrenOf.get(p.id) ?? []).map(toView)}
-                ctx={ctx}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section id="reply" aria-label="Add your lens" className="mt-10 scroll-mt-24">
-        <ReplyComposer
-          threadId={thread.id}
-          defaultLens={defaultLens}
-          disclaimer={ctx.disclaimer}
-          canAnswer={answerable}
-          locked={ctx.locked}
-          signedIn={Boolean(user)}
-          nextPath={nextPath}
+    <PageShell>
+      <Container>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
         />
-      </section>
-    </main>
+
+        <Breadcrumbs
+          className="mb-6"
+          items={[
+            { label: 'Ideas', href: '/' },
+            { label: project.title, href: `/projects/${slug}` },
+            { label: 'Discussion', href: `/projects/${slug}` },
+            { label: title },
+          ]}
+        />
+
+        {thread.hidden_at && (
+          <Alert kind="warning" title="Held for a quick moderator check" className="mb-6">
+            Only you can see this thread for now. It will appear for everyone once it is cleared.
+          </Alert>
+        )}
+
+        <div className="layout-rail max-lg:grid-cols-[minmax(0,1fr)]">
+          <div className="min-w-0">
+            <header className="grid gap-4">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <LensBadge slug={opLens ?? 'general'} size="md" />
+                <span className="font-semibold text-ink-2">{typeLabel}</span>
+                {thread.pinned && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-marker px-2 py-0.5 text-xs font-semibold text-marker-foreground">
+                    <Pin className="size-3" aria-hidden /> Pinned
+                  </span>
+                )}
+                {isDecision && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
+                    <Gavel className="size-3" aria-hidden /> Decision
+                  </span>
+                )}
+                {resolved && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success ring-1 ring-success/25">
+                    <CheckCircle2 className="size-3" aria-hidden />
+                    {thread.accepted_post_id ? 'Answered' : 'Resolved'}
+                  </span>
+                )}
+                {thread.locked && (
+                  <span className="inline-flex items-center gap-1 text-xs text-ink-2">
+                    <Lock className="size-3" aria-hidden /> Locked
+                  </span>
+                )}
+              </div>
+
+              <h1 className="t-h1 max-w-[26ch] text-balance">{title}</h1>
+
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
+                {thread.is_legacy ? (
+                  'Comments posted before threaded discussions existed.'
+                ) : (
+                  <>
+                    <Avatar seed={author?.id ?? 'unknown'} name={personName(author)} src={author?.avatar_url} size={24} />
+                    <span>
+                      Started by <span className="font-semibold text-foreground">{personName(author)}</span>
+                      {author?.headline ? ` (${author.headline})` : ''}
+                    </span>
+                    <span aria-hidden>·</span>
+                    <time dateTime={thread.created_at} suppressHydrationWarning>
+                      {relativeTime(thread.created_at)}
+                    </time>
+                  </>
+                )}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <ToggleButton
+                  kind="follow-thread"
+                  id={thread.id}
+                  initial={Boolean(followRes.data)}
+                  nextPath={nextPath}
+                  signedIn={Boolean(user)}
+                />
+                <ToggleButton
+                  kind="bookmark-thread"
+                  id={thread.id}
+                  initial={Boolean(bookmarkRes.data)}
+                  nextPath={nextPath}
+                  signedIn={Boolean(user)}
+                />
+                <FlagButton itemType="thread" itemId={thread.id} />
+              </div>
+              <ThreadControls
+                threadId={thread.id}
+                pinned={thread.pinned}
+                locked={thread.locked}
+                resolved={resolved}
+                canManage={canManage}
+                canResolve={isOwner || canManage}
+              />
+            </header>
+
+            <div className="mt-8 border-t border-dashed border-input pt-8">
+              {op ? (
+                <PostCard post={toView(op)} ctx={ctx} />
+              ) : (
+                <EmptyState compact art="error" title="The opening post is not available" description="It may have been removed. The replies below are still here." />
+              )}
+            </div>
+
+            <section aria-labelledby="replies-heading" className="mt-12">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="replies-heading" className="t-h2">
+                  <span className="t-num">{thread.reply_count}</span> {thread.reply_count === 1 ? 'reply' : 'replies'}
+                </h2>
+                {thread.accepted_post_id && <p className="t-caption">The accepted answer is pinned to the top.</p>}
+              </div>
+
+              {professionalLenses.length > 0 && (
+                <Alert kind="info" title="Professional lenses are speaking here" className="mt-4">
+                  Replies from {professionalLenses.map((l) => getDiscipline(l).short).join(', ')} are shared as peer
+                  input, not formal advice. For anything that carries real risk, check with a qualified person.
+                </Alert>
+              )}
+
+              {ordered.length === 0 ? (
+                <EmptyState
+                  className="mt-5"
+                  compact
+                  art="threads"
+                  title="No replies yet"
+                  description="Be the first to add your lens. One clear point from where you stand is plenty."
+                />
+              ) : (
+                <div className="mt-5 space-y-4">
+                  {ordered.map((p) => (
+                    <PostCard key={p.id} post={toView(p)} replies={(childrenOf.get(p.id) ?? []).map(toView)} ctx={ctx} />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section id="reply" aria-label="Add your lens" className="mt-12 scroll-mt-24">
+              <ReplyComposer
+                threadId={thread.id}
+                defaultLens={defaultLens}
+                disclaimer={ctx.disclaimer}
+                canAnswer={answerable}
+                locked={ctx.locked}
+                signedIn={Boolean(user)}
+                nextPath={nextPath}
+              />
+            </section>
+          </div>
+
+          <aside aria-label="Thread details" className="hidden lg:sticky lg:bottom-6 lg:block lg:self-start">
+            <div className="grid gap-4">
+              {canReplyHere && (
+                <a href="#reply" className={buttonVariants({ size: 'lg' })}>
+                  <MessageSquarePlus aria-hidden className="size-4" />
+                  Add your lens
+                </a>
+              )}
+              <Card variant="default" className="p-4">
+                <div className="flex items-center gap-3">
+                  <LensRing slugs={lensesUsed} size={56} />
+                  <div className="min-w-0">
+                    <h2 className="t-h4">In this thread</h2>
+                    <p className="t-caption">
+                      <span className="t-num font-semibold text-foreground">{people.size}</span>{' '}
+                      {people.size === 1 ? 'voice' : 'voices'} ·{' '}
+                      <span className="t-num font-semibold text-foreground">{lensesUsed.length}</span>{' '}
+                      {lensesUsed.length === 1 ? 'lens' : 'lenses'}
+                    </p>
+                  </div>
+                </div>
+                {people.size > 0 && (
+                  <ul className="mt-4 grid gap-2.5">
+                    {[...people.values()].slice(0, 8).map((m) => (
+                      <li key={m.id} className="flex items-center gap-2.5">
+                        <Avatar seed={m.id} name={m.name} src={m.avatar} lens={m.lens} size={28} />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium">{m.name}</span>
+                        <span className="t-caption shrink-0">{m.lens ? getDiscipline(m.lens).short : 'General'}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+              <Card variant="sunken" className="gap-3 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="t-h4">From the idea</h2>
+                  <StatusBadge status={project.status} />
+                </div>
+                <Link href={`/projects/${slug}`} className="font-display text-lg font-semibold leading-snug hover:text-primary">
+                  {project.title}
+                </Link>
+                <p className="line-clamp-3 text-sm text-ink-2">{project.summary}</p>
+                <Link href={`/projects/${slug}`} className="text-sm font-semibold text-primary underline-offset-4 hover:underline">
+                  Back to the discussion
+                </Link>
+              </Card>
+            </div>
+          </aside>
+        </div>
+
+        {canReplyHere && (
+          <a
+            href="#reply"
+            className={`${buttonVariants({ size: 'lg' })} fixed bottom-4 right-4 z-30 shadow-lg lg:hidden`}
+          >
+            <MessageSquarePlus aria-hidden className="size-4" />
+            Reply
+          </a>
+        )}
+      </Container>
+    </PageShell>
   );
 }

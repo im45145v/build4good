@@ -46,7 +46,7 @@ export default function NotificationBell({ initial }: { initial: number }) {
     <Link
       href="/me/notifications"
       aria-label={count > 0 ? `Notifications, ${count} unread` : 'Notifications'}
-      className="relative inline-flex size-8 items-center justify-center rounded-lg border border-border/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+      className="relative inline-flex size-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
     >
       <Bell aria-hidden="true" className="size-4" />
       {count > 0 && (

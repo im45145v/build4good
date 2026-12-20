@@ -39,9 +39,9 @@ export default function ShareButton({ title }: { title: string }) {
     <button
       type="button"
       onClick={share}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-input bg-card px-3 text-[0.8125rem] font-semibold text-foreground shadow-xs transition-colors hover:border-ring/60 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      {copied ? <Check className="size-4 text-primary" /> : <Link2 className="size-4" />}
+      {copied ? <Check aria-hidden className="size-4 text-success" /> : <Link2 aria-hidden className="size-4" />}
       {copied ? 'Link copied' : 'Share'}
       <span role="status" aria-live="polite" className="sr-only">
         {copied ? 'Link copied to clipboard' : ''}

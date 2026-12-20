@@ -19,7 +19,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   if (!user) redirect('/login?next=/welcome');
 
   const [profileRes, discRes, skillRes] = await Promise.all([
-    supabase.from('users').select('handle, onboarding_completed_at').eq('id', user.id).maybeSingle(),
+    supabase.from('users').select('name, handle, onboarding_completed_at').eq('id', user.id).maybeSingle(),
     supabase.from('disciplines').select('slug, label, description, is_professional').order('sort_order'),
     supabase.from('skills').select('id, label, discipline:disciplines(slug)').order('label'),
   ]);
@@ -36,18 +36,22 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
     .map((s) => ({ id: s.id, label: s.label, discipline_slug: s.discipline!.slug }));
 
   return (
-    <main className="px-6 pt-10 pb-24">
-      <div className="mx-auto mb-8 max-w-2xl">
-        <p className="text-sm font-medium text-primary">Welcome to build4good</p>
-        <p className="mt-1 text-sm text-muted-foreground">Three quick questions. No profile homework.</p>
+    <main className="page-shell">
+      <div className="container-content">
+        <div className="mx-auto mb-8 grid max-w-3xl gap-2">
+          <p className="t-eyebrow"><span aria-hidden className="size-1.5 rounded-full bg-marker ring-1 ring-marker-foreground/20" />Welcome to build4good</p>
+          <p className="t-lead">Three quick questions, no profile homework. They help the right ideas find you.</p>
+        </div>
+        <OnboardingWizard
+          disciplines={disciplines}
+          skills={skills}
+          defaultHandle={profileRes.data?.handle ?? ''}
+          displayName={profileRes.data?.name ?? undefined}
+          userId={user.id}
+          nextPath={next}
+          error={sp.error ? (ERROR_MESSAGES[sp.error] ?? ERROR_MESSAGES.generic) : null}
+        />
       </div>
-      <OnboardingWizard
-        disciplines={disciplines}
-        skills={skills}
-        defaultHandle={profileRes.data?.handle ?? ''}
-        nextPath={next}
-        error={sp.error ? (ERROR_MESSAGES[sp.error] ?? ERROR_MESSAGES.generic) : null}
-      />
     </main>
   );
 }

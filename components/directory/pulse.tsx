@@ -1,5 +1,3 @@
-import { Lightbulb, Rocket, TrendingUp, Users } from 'lucide-react';
-
 export type PulseStats = {
   ideas: number;
   building: number;
@@ -7,31 +5,23 @@ export type PulseStats = {
   members: number | null;
 };
 
+/** Slim editorial stat strip: serif numerals, hairline separators. */
 export default function Pulse({ stats }: { stats: PulseStats }) {
   const items = [
-    { label: 'Ideas posted', value: stats.ideas, Icon: Lightbulb },
-    { label: 'Active or shipped', value: stats.building, Icon: Rocket },
-    { label: 'Upvotes this week', value: stats.weekUpvotes, Icon: TrendingUp },
-    ...(stats.members !== null
-      ? [{ label: 'Community members', value: stats.members, Icon: Users }]
-      : []),
+    { label: 'ideas posted', value: stats.ideas },
+    { label: 'active or shipped', value: stats.building },
+    { label: 'upvotes this week', value: stats.weekUpvotes },
+    ...(stats.members !== null ? [{ label: 'community members', value: stats.members }] : []),
   ];
-
   return (
-    <section aria-label="Impact pulse" className="mx-auto max-w-6xl px-6 pb-8">
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {items.map(({ label, value, Icon }) => (
-          <div
-            key={label}
-            className="rounded-2xl border border-border/70 bg-card/50 p-4"
-          >
-            <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Icon aria-hidden="true" className="size-3.5 text-primary" />
-              {label}
-            </dt>
-            <dd className="mt-1 font-heading text-2xl font-semibold tabular-nums">
+    <section aria-label="Impact pulse">
+      <dl className="flex flex-wrap gap-x-8 gap-y-3 sm:gap-x-0 sm:divide-x sm:divide-border">
+        {items.map(({ label, value }) => (
+          <div key={label} className="flex items-baseline gap-2 sm:px-6 sm:first:pl-0">
+            <dd className="font-display text-2xl font-semibold leading-none t-num" style={{ fontVariationSettings: '"SOFT" 60, "opsz" 48' }}>
               {value.toLocaleString('en')}
             </dd>
+            <dt className="t-small text-ink-2">{label}</dt>
           </div>
         ))}
       </dl>

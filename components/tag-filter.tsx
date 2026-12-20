@@ -4,8 +4,11 @@ import type { CuratedTag } from '@/lib/tags';
 import { directoryHref, type DirectoryState } from '@/components/directory/query';
 
 const base =
-  'inline-flex items-center rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring';
+  'inline-flex items-center whitespace-nowrap rounded-md border px-2.5 py-0.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/45';
+const on = 'border-primary/40 bg-primary-soft font-semibold text-primary-soft-foreground';
+const off = 'border-dashed border-input text-ink-2 hover:border-solid hover:text-foreground';
 
+/** Topic tags as hash-style chips: one scrolling row on mobile, wrapping on desktop. */
 export default function TagFilter({
   tags,
   active,
@@ -16,17 +19,11 @@ export default function TagFilter({
   state?: DirectoryState;
 }) {
   return (
-    <nav aria-label="Filter by tag" className="flex flex-wrap gap-2">
-      <Link
-        href={directoryHref(state, { tag: undefined })}
-        aria-current={!active ? 'true' : undefined}
-        className={cn(
-          base,
-          !active
-            ? 'border-primary/50 bg-primary/15 text-foreground'
-            : 'border-border/70 text-muted-foreground hover:border-primary/40 hover:text-foreground'
-        )}
-      >
+    <nav
+      aria-label="Filter by tag"
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [scrollbar-width:none]"
+    >
+      <Link href={directoryHref(state, { tag: undefined })} aria-current={!active ? 'true' : undefined} className={cn(base, !active ? on : off)}>
         All topics
       </Link>
       {tags.map((tag) => (
@@ -34,13 +31,9 @@ export default function TagFilter({
           key={tag.slug}
           href={directoryHref(state, { tag: tag.slug })}
           aria-current={active === tag.slug ? 'true' : undefined}
-          className={cn(
-            base,
-            active === tag.slug
-              ? 'border-primary/50 bg-primary/15 text-foreground'
-              : 'border-border/70 text-muted-foreground hover:border-primary/40 hover:text-foreground'
-          )}
+          className={cn(base, active === tag.slug ? on : off)}
         >
+          <span aria-hidden className="mr-0.5 text-ink-3">#</span>
           {tag.label}
         </Link>
       ))}

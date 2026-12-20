@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { Archive } from 'lucide-react';
 import { continueProject } from '@/lib/actions/lifecycle';
+import { Button, buttonVariants } from '@/components/ui/button';
 
 export default function ContinueBanner({
   projectId,
@@ -39,13 +40,13 @@ export default function ContinueBanner({
     <div
       role="region"
       aria-label="Archived project"
-      className="mb-6 flex flex-col gap-3 rounded-2xl border border-border bg-muted/60 p-4 sm:flex-row sm:items-center sm:justify-between"
+      className="mb-6 flex flex-col gap-3 rounded-xl border border-dashed border-input bg-sunken p-4 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="flex items-start gap-3">
-        <Archive className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+        <Archive aria-hidden className="mt-0.5 size-5 shrink-0 text-ink-2" />
         <div>
-          <p className="text-sm font-medium">This project is archived.</p>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm font-semibold">This idea is archived.</p>
+          <p className="text-sm text-ink-2">
             Nobody is working on it right now. You can pick it up and become its
             maintainer.
           </p>
@@ -53,43 +54,34 @@ export default function ContinueBanner({
       </div>
       <div className="shrink-0">
         {done ? (
-          <p role="status" className="text-sm text-emerald-600 dark:text-emerald-400">
+          <p role="status" className="text-sm text-success">
             {done}
           </p>
         ) : !signedIn ? (
           <Link
             href={`/login?next=${encodeURIComponent(nextPath)}`}
-            className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/80"
+            className={buttonVariants()}
           >
             Sign in to continue
           </Link>
         ) : confirming ? (
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={run}
-              disabled={pending}
-              className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/80 disabled:opacity-60"
-            >
+            <Button type="button" onClick={run} loading={pending}>
               {pending ? 'Continuing…' : 'Yes, take it on'}
-            </button>
+            </Button>
             <button
               type="button"
               onClick={() => setConfirming(false)}
               disabled={pending}
-              className="text-sm text-muted-foreground hover:text-foreground"
+              className="px-2 text-sm text-ink-2 hover:text-foreground"
             >
               Cancel
             </button>
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/80"
-          >
+          <Button type="button" onClick={() => setConfirming(true)}>
             Continue this project
-          </button>
+          </Button>
         )}
         {error && (
           <p role="alert" className="mt-2 text-xs text-destructive">

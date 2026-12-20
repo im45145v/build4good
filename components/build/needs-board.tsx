@@ -1,13 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { HandHelping } from 'lucide-react';
 import NeedCard from '@/components/build/need-card';
 import ClaimDialog, { ReleaseButton } from '@/components/build/claim-dialog';
 import NeedForm from '@/components/build/need-form';
 import OffersPanel from '@/components/build/offers-panel';
 import ActionButton from '@/components/build/action-button';
-import { EmptyBlock, SectionTitle, btnGhost, btnOutline, fieldCls } from '@/components/build/ui';
+import { EmptyBlock, SectionTitle, btnGhost, btnOutline } from '@/components/build/ui';
+import { Segmented } from '@/components/ui/segmented';
+import { Select } from '@/components/ui/input';
 import { setNeedStatus } from '@/lib/actions/needs';
 import { DISCIPLINES } from '@/lib/disciplines';
 import { NEED_SIZES, needSize } from '@/lib/build/needs';
@@ -54,11 +55,15 @@ export default function NeedsBoard({
   const isMember = !!userId && memberIds.includes(userId);
   const loginHref = `/login?next=${encodeURIComponent(`/projects/${projectSlug}?tab=needs`)}`;
 
+  const featuredId = shown.find((n) => n.status === 'open' && (n.fitsLens || n.fitsTime))?.id ?? null;
+  const ordered = featuredId ? [shown.find((n) => n.id === featuredId)!, ...shown.filter((n) => n.id !== featuredId)] : shown;
+
   return (
-    <section aria-labelledby="needs-h" className="space-y-4">
+    <section aria-labelledby="needs-h" className="space-y-5">
       <div id="needs-h">
         <SectionTitle
           count={needs.filter((n) => n.status === 'open').length}
+          hint="Small, concrete asks. Pick one that fits your lens and your time."
           action={canManage ? <NeedForm projectId={projectId} skills={skills} threads={threads} /> : undefined}
         >
           Open needs
@@ -66,33 +71,44 @@ export default function NeedsBoard({
       </div>
 
       {needs.length > 1 && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter needs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-sunken/60 p-2" role="group" aria-label="Filter needs">
+          <div className="max-w-full overflow-x-auto">
+            <Segmented
+              label="Status"
+              name="needs-status"
+              size="sm"
+              value={status}
+              onChange={(v) => setStatus(v as StatusFilter)}
+              options={[
+                { value: 'live', label: 'Open and filled' },
+                { value: 'open', label: 'Open' },
+                { value: 'filled', label: 'Filled' },
+                { value: 'closed', label: 'Closed' },
+                { value: 'all', label: 'All' },
+              ]}
+            />
+          </div>
           <label className="sr-only" htmlFor="f-lens">Lens</label>
-          <select id="f-lens" value={lens} onChange={(e) => setLens(e.target.value)} className={`${fieldCls} !w-auto`}>
-            <option value="all">All lenses</option>
-            {lensesPresent.map((d) => (
-              <option key={d.slug} value={d.slug}>
-                {d.short}
-              </option>
-            ))}
-          </select>
-          <label className="sr-only" htmlFor="f-size">Size</label>
-          <select id="f-size" value={size} onChange={(e) => setSize(e.target.value)} className={`${fieldCls} !w-auto`}>
-            <option value="all">Any size</option>
-            {NEED_SIZES.map((s) => (
-              <option key={s} value={s}>
-                Size {s}
-              </option>
-            ))}
-          </select>
-          <label className="sr-only" htmlFor="f-status">Status</label>
-          <select id="f-status" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} className={`${fieldCls} !w-auto`}>
-            <option value="live">Open and filled</option>
-            <option value="open">Open only</option>
-            <option value="filled">Filled</option>
-            <option value="closed">Closed</option>
-            <option value="all">Everything</option>
-          </select>
+          <div className="w-40">
+            <Select id="f-lens" value={lens} onChange={(e) => setLens(e.target.value)} className="h-9">
+              <option value="all">All lenses</option>
+              {lensesPresent.map((d) => (
+                <option key={d.slug} value={d.slug}>
+                  {d.short}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="max-w-full overflow-x-auto">
+            <Segmented
+              label="Size"
+              name="needs-size"
+              size="sm"
+              value={size}
+              onChange={setSize}
+              options={[{ value: 'all', label: 'Any size' }, ...NEED_SIZES.map((s) => ({ value: s, label: s }))]}
+            />
+          </div>
         </div>
       )}
 
@@ -101,7 +117,7 @@ export default function NeedsBoard({
       </p>
 
       {shown.length === 0 ? (
-        <EmptyBlock icon={<HandHelping className="size-5" />} title={needs.length === 0 ? 'No open needs right now.' : 'No needs match those filters.'}>
+        <EmptyBlock art={needs.length === 0 ? 'needs' : 'no-results'} title={needs.length === 0 ? 'No open needs right now.' : 'No needs match those filters.'}>
           {needs.length === 0
             ? canManage
               ? 'Want to ask for something specific? Add a need and the right people will see it.'
@@ -111,10 +127,10 @@ export default function NeedsBoard({
             : 'Try another lens or size.'}
         </EmptyBlock>
       ) : (
-        <ul className="space-y-3">
-          {shown.map((n) => (
-            <li key={n.id}>
-              <NeedCard need={n} projectSlug={projectSlug}>
+        <ul className="grid gap-4">
+          {ordered.map((n) => (
+            <li key={n.id} className="grid gap-0">
+              <NeedCard need={n} projectSlug={projectSlug} featured={n.id === featuredId}>
                 <ClaimDialog need={n} projectId={projectId} userId={userId} isMember={isMember} loginHref={loginHref} />
                 {userId && n.myOffer?.status === 'accepted' && <ReleaseButton projectId={projectId} userId={userId} />}
                 {canManage && n.status !== 'closed' && (

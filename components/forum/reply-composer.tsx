@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { CornerDownRight, Lock, Send } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from 'cn';
 import { createPost, type ForumState } from '@/lib/actions/forum';
 import { POST_KIND_LABELS } from '@/lib/forum/templates';
@@ -79,21 +81,23 @@ export default function ReplyComposer({
 
   if (locked) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-        <Lock className="size-4" aria-hidden />
-        This thread is locked, so new replies are paused.
-      </div>
+      <Alert kind="info" title="This thread is locked">
+        New replies are paused. You can still read everything and react.
+      </Alert>
     );
   }
 
   if (!signedIn) {
     return (
-      <p className="rounded-xl border border-border/70 bg-card/40 px-4 py-3 text-sm text-muted-foreground">
-        <Link href={`/login?next=${encodeURIComponent(nextPath)}`} className="text-primary hover:underline">
-          Sign in
-        </Link>{' '}
-        to add your lens.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-input bg-sunken/60 px-5 py-4">
+        <div>
+          <p className="font-display text-lg font-semibold">Add your lens</p>
+          <p className="text-sm text-ink-2">Sign in to answer from where you stand.</p>
+        </div>
+        <Link href={`/login?next=${encodeURIComponent(nextPath)}`} className={buttonVariants()}>
+          Sign in to reply
+        </Link>
+      </div>
     );
   }
 
@@ -104,43 +108,39 @@ export default function ReplyComposer({
       action={formAction}
       aria-labelledby={headingId}
       className={cn(
-        'space-y-3 rounded-2xl border border-border/70 bg-card/50',
-        compact ? 'p-3' : 'p-4 sm:p-5'
+        'space-y-4 rounded-xl border bg-card',
+        compact ? 'border-border p-3.5' : 'border-border p-4 shadow-md sm:p-6'
       )}
     >
       <input type="hidden" name="thread_id" value={threadId} />
       {parentId && <input type="hidden" name="parent_id" value={parentId} />}
 
-      <h3 id={headingId} className="flex items-center gap-2 font-heading text-base font-semibold">
-        {parentId && <CornerDownRight className="size-4 text-muted-foreground" aria-hidden />}
-        {parentId ? 'Reply' : 'Add your lens'}
-      </h3>
+      <div>
+        <h3 id={headingId} className={cn('flex items-center gap-2 font-display font-semibold', compact ? 'text-base' : 'text-xl')}>
+          {parentId && <CornerDownRight className="size-4 text-ink-3" aria-hidden />}
+          {parentId ? 'Reply' : 'Add your lens'}
+        </h3>
+        {!parentId && <p className="t-caption mt-0.5">Say what you see from where you stand. One clear point is plenty.</p>}
+      </div>
 
       <LensSelect value={lens} onChange={setLens} describedBy={promptId} />
       <LensPrompt lens={lens} id={promptId} />
 
       <fieldset>
-        <legend className="text-sm font-medium">Reply type</legend>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <legend className="text-sm font-semibold">Reply type</legend>
+        <div className="mt-2 flex flex-wrap gap-1.5">
           {kinds.map((k) => (
             <label
               key={k}
               title={KIND_HELP[k]}
               className={cn(
-                'inline-flex min-h-9 cursor-pointer items-center rounded-full border px-3 text-xs font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+                'inline-flex h-8 cursor-pointer items-center rounded-full px-3 text-xs font-semibold ring-1 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
                 kind === k
-                  ? 'border-primary/60 bg-primary/15 text-foreground'
-                  : 'border-border/70 text-muted-foreground hover:border-primary/40'
+                  ? 'bg-primary text-primary-foreground ring-primary'
+                  : 'bg-card text-ink-2 ring-input hover:text-foreground hover:ring-ring/60'
               )}
             >
-              <input
-                type="radio"
-                name="kind"
-                value={k}
-                checked={kind === k}
-                onChange={() => setKind(k)}
-                className="sr-only"
-              />
+              <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
               {POST_KIND_LABELS[k]}
             </label>
           ))}
@@ -152,29 +152,30 @@ export default function ReplyComposer({
         onChange={setBody}
         lens={lens}
         describedBy={promptId}
-        rows={compact ? 3 : 5}
+        rows={compact ? 3 : 6}
         textareaRef={textareaRef}
       />
 
       <DisclaimerAck lens={lens} disclaimer={disclaimer} checked={ack} onChange={setAck} />
 
+      {state.error && (
+        <Alert kind="danger" title="That did not post">
+          {state.error} Your text is still here.
+        </Alert>
+      )}
+
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
-        >
-          <Send className="size-4" aria-hidden />
+        <Button type="submit" size="lg" loading={pending} leadingIcon={<Send aria-hidden />}>
           {pending ? 'Posting…' : postButtonLabel(lens)}
-        </button>
+        </Button>
         <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="text-sm outline-none">
           {state.ok && (
-            <span className="text-emerald-700 dark:text-emerald-300">
+            <span className={cn('font-medium', state.held ? 'text-warning' : 'text-success')}>
               {state.message}
               {state.postId && !state.held && (
                 <>
                   {' '}
-                  <a href={`#post-${state.postId}`} className="underline">
+                  <a href={`#post-${state.postId}`} className="underline underline-offset-2">
                     Jump to it
                   </a>
                 </>
@@ -182,11 +183,6 @@ export default function ReplyComposer({
             </span>
           )}
         </div>
-        {state.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {state.error} Your text is still here.
-          </p>
-        )}
       </div>
     </form>
   );

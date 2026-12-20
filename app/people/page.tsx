@@ -1,12 +1,20 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Search, Users } from 'lucide-react';
+import { LayoutGrid, List, Search } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { loadInterests, loadSkillsFor, toCard, PUBLIC_USER_COLS } from '@/lib/people/data';
 import { INTEREST_TOPICS } from '@/lib/people/profile';
 import { matchExplanation, type MatchFacts } from '@/lib/people/match';
 import { UUID_PATTERN } from '@/lib/actions/errors';
 import PersonCard from '@/components/people/person-card';
+import { Container, PageShell } from '@/components/ui/layout';
+import { PageHeader } from '@/components/ui/page-header';
+import { Input, Select } from '@/components/ui/input';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Alert } from '@/components/ui/alert';
+import { LensGlyph } from '@/components/brand/lens-motifs';
+import { cn } from 'cn';
 import CopyInvite from '@/components/people/copy-invite';
 import { ideaHref } from '@/lib/people/links';
 
@@ -18,11 +26,8 @@ export const metadata: Metadata = {
 const PAGE = 24;
 
 type SP = {
-  q?: string; lens?: string; skill?: string; avail?: string; topic?: string; need?: string; cur?: string;
+  q?: string; lens?: string; skill?: string; avail?: string; topic?: string; need?: string; cur?: string; view?: string;
 };
-
-const field =
-  'h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -33,6 +38,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const avail = ['open', '1', '5'].includes(sp.avail ?? '') ? sp.avail! : '';
   const topic = INTEREST_TOPICS.some((t) => t.slug === sp.topic) ? sp.topic! : '';
   const needId = sp.need && UUID_PATTERN.test(sp.need) ? sp.need : '';
+  const view = sp.view === 'list' ? 'list' : 'grid';
   const filtered = Boolean(q || lens || skill || avail || topic);
 
   const [discRes, skillsRes] = await Promise.all([
@@ -118,125 +124,147 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     cards = page.map((u) => toCard(u, skillMap.get(u.id), interestMap.get(u.id)));
   }
 
-  const nextHref = nextCursor
-    ? `/people?${new URLSearchParams({
-        ...(q && { q }), ...(lens && { lens }), ...(skill && { skill }), ...(avail && { avail }),
-        ...(topic && { topic }), cur: nextCursor,
-      }).toString()}`
-    : null;
+  /** Link to /people with the current filters, overridden by `over` (empty string removes a key). */
+  const href = (over: Record<string, string> = {}) => {
+    const base: Record<string, string> = {
+      ...(q && { q }), ...(lens && { lens }), ...(skill && { skill }), ...(avail && { avail }),
+      ...(topic && { topic }), ...(view === 'list' && { view }), ...(needId && { need: needId }),
+    };
+    for (const [k, v] of Object.entries(over)) {
+      if (v) base[k] = v;
+      else delete base[k];
+    }
+    const qs = new URLSearchParams(base).toString();
+    return qs ? `/people?${qs}` : '/people';
+  };
+  const nextHref = nextCursor ? href({ cur: nextCursor }) : null;
+  const shown = suggestions ?? cards;
 
-  const chip = (active: boolean) =>
-    `inline-flex h-8 items-center rounded-full border px-3 text-xs transition-colors ${
-      active ? 'border-primary bg-primary/10 text-foreground' : 'border-border/70 text-muted-foreground hover:text-foreground'
-    }`;
+
+  const pill = (active: boolean) =>
+    cn(
+      'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-medium transition-colors',
+      active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-ink-2 hover:border-ring/60 hover:text-foreground'
+    );
 
   return (
-    <main className="mx-auto max-w-6xl px-6 pt-10 pb-24">
-      <header className="max-w-2xl">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">People</h1>
-        <p className="mt-2 text-muted-foreground">
-          Find someone whose lens an idea is missing. A lens is your professional angle, like law, design or
-          architecture.
-        </p>
-      </header>
+    <PageShell>
+      <Container>
+        <PageHeader
+          eyebrow="Meet the workshop"
+          title="Every idea needs a few angles. Find the people who bring them."
+          description="A lens is your professional angle: law, design, architecture, code, care. Browse who is around, what they are good at, and how much time they have."
+          actions={<Link href="/settings#availability" className={buttonVariants({ variant: 'outline' })}>Update my availability</Link>}
+        />
 
-      {needContext && (
-        <p className="mt-6 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
-          Showing people who could help with <strong>{needContext.title}</strong>
-          {needContext.discipline ? ` (${needContext.discipline})` : ''}.{' '}
-          {needContext.slug && (
-            <Link href={`${ideaHref(needContext.slug)}?tab=needs`} className="text-primary hover:underline">
-              Back to the idea
-            </Link>
-          )}
-        </p>
-      )}
-      {needNotice && <p role="status" className="mt-6 rounded-xl border border-border/70 bg-muted/50 p-4 text-sm text-muted-foreground">{needNotice}</p>}
+        {needContext && (
+          <Alert kind="info" className="mb-6">
+            <span>
+                Showing people who could help with <strong>{needContext.title}</strong>
+                {needContext.discipline ? ` (${needContext.discipline})` : ''}.{' '}
+                {needContext.slug && (
+                  <Link href={`${ideaHref(needContext.slug)}?tab=needs`} className="font-semibold underline underline-offset-2">Back to the idea</Link>
+                )}
+            </span>
+          </Alert>
+        )}
+        {needNotice && <Alert kind="warning" className="mb-6">{needNotice}</Alert>}
 
-      <form method="get" action="/people" role="search" aria-label="Find people" className="mt-8 grid gap-3 rounded-2xl border border-border/70 bg-card/50 p-4 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="relative sm:col-span-2">
-          <label htmlFor="q" className="sr-only">Search by name, skill or place</label>
-          <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-          <input id="q" name="q" defaultValue={q} placeholder="Name, skill or place" className={`${field} pl-8`} maxLength={80} />
-        </div>
-        <div>
-          <label htmlFor="lens" className="sr-only">Lens</label>
-          <select id="lens" name="lens" defaultValue={lens} className={field}>
-            <option value="">Any lens</option>
-            {disciplines.map((d) => <option key={d.slug} value={d.slug}>{d.label}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="skill" className="sr-only">Skill</label>
-          <select id="skill" name="skill" defaultValue={skill} className={field}>
-            <option value="">Any skill</option>
-            {disciplines.map((d) => (
-              <optgroup key={d.slug} label={d.label}>
-                {allSkills.filter((s) => s.discipline?.slug === d.slug).map((s) => <option key={s.slug} value={s.slug}>{s.label}</option>)}
-              </optgroup>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="avail" className="sr-only">Availability</label>
-          <select id="avail" name="avail" defaultValue={avail} className={field}>
-            <option value="">Any availability</option>
-            <option value="open">Open now</option>
-            <option value="1">1+ hour a week</option>
-            <option value="5">5+ hours a week</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="topic" className="sr-only">Topic</label>
-          <select id="topic" name="topic" defaultValue={topic} className={field}>
-            <option value="">Any topic</option>
-            {INTEREST_TOPICS.map((t) => <option key={t.slug} value={t.slug}>{t.label}</option>)}
-          </select>
-        </div>
-        <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-6">
-          <button type="submit" className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/80 focus-visible:outline-2 focus-visible:outline-ring">
-            Find people
-          </button>
-          {filtered && <Link href="/people" className="text-sm text-muted-foreground hover:text-foreground hover:underline">Clear filters</Link>}
-        </div>
-      </form>
+        {!suggestions && (
+          <div className="z-20 mb-8 grid min-w-0 overflow-hidden grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border border-border bg-background/90 p-3 shadow-sm backdrop-blur-xl md:sticky md:top-[4.25rem] sm:p-4">
+            <form method="get" action="/people" role="search" aria-label="Find people" className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]">
+              {lens && <input type="hidden" name="lens" value={lens} />}
+              {avail && <input type="hidden" name="avail" value={avail} />}
+              {view === 'list' && <input type="hidden" name="view" value="list" />}
+              <div className="relative col-span-2 lg:col-span-1">
+                <label htmlFor="q" className="sr-only">Search by name, skill or place</label>
+                <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
+                <Input id="q" name="q" defaultValue={q} placeholder="Name, skill or place" maxLength={80} className="pl-9" />
+              </div>
+              <div>
+                <label htmlFor="skill" className="sr-only">Skill</label>
+                <Select id="skill" name="skill" defaultValue={skill}>
+                  <option value="">Any skill</option>
+                  {disciplines.map((d) => (
+                    <optgroup key={d.slug} label={d.label}>
+                      {allSkills.filter((s) => s.discipline?.slug === d.slug).map((s) => <option key={s.slug} value={s.slug}>{s.label}</option>)}
+                    </optgroup>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <label htmlFor="topic" className="sr-only">Topic</label>
+                <Select id="topic" name="topic" defaultValue={topic}>
+                  <option value="">Any topic</option>
+                  {INTEREST_TOPICS.map((t) => <option key={t.slug} value={t.slug}>{t.label}</option>)}
+                </Select>
+              </div>
+              <Button type="submit" className="col-span-2 lg:col-span-1">Find people</Button>
+            </form>
 
-      <nav aria-label="Quick lens filters" className="mt-4 flex gap-2 overflow-x-auto pb-1">
-        <Link href="/people" className={chip(!lens)} aria-current={!lens ? 'true' : undefined}>All</Link>
-        {disciplines.slice(0, 10).map((d) => (
-          <Link key={d.slug} href={`/people?lens=${d.slug}`} className={chip(lens === d.slug)} aria-current={lens === d.slug ? 'true' : undefined}>
-            {d.label.split(' & ')[0]}
-          </Link>
-        ))}
-      </nav>
+            <nav aria-label="Filter by lens" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+              <Link href={href({ lens: '', cur: '' })} className={pill(!lens)} aria-current={!lens ? 'true' : undefined}>All lenses</Link>
+              {disciplines.map((d) => (
+                <Link key={d.slug} href={href({ lens: d.slug, cur: '' })} className={cn(pill(lens === d.slug), 'pl-1.5')} aria-current={lens === d.slug ? 'true' : undefined}>
+                  <LensGlyph slug={d.slug} size={24} solid={lens === d.slug} />
+                  {d.label.split(' & ')[0]}
+                </Link>
+              ))}
+            </nav>
 
-      <section aria-label="Results" className="mt-6">
-        {(suggestions ?? cards).length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border/70 p-10 text-center">
-            <Users aria-hidden="true" className="mx-auto size-8 text-primary" />
-            <p className="mt-3 font-medium">No one matches yet.</p>
-            <p className="mt-1 text-sm text-muted-foreground">Invite someone you know with this skill.</p>
-            <div className="mt-5 flex justify-center">
-              <CopyInvite />
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <nav aria-label="Availability" className="inline-flex max-w-full overflow-x-auto rounded-lg border border-border bg-sunken p-0.5 text-[0.8125rem] font-medium">
+                {[['', 'Anyone'], ['open', 'Open now'], ['1', '1+ h a week'], ['5', '5+ h a week']].map(([v, label]) => (
+                  <Link
+                    key={v || 'any'}
+                    href={href({ avail: v, cur: '' })}
+                    aria-current={avail === v ? 'true' : undefined}
+                    className={cn('whitespace-nowrap rounded-md px-2.5 py-1.5 transition-colors sm:px-3', avail === v ? 'bg-card text-foreground shadow-sm ring-1 ring-border' : 'text-ink-2 hover:text-foreground')}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </nav>
+              <div className="flex items-center gap-3">
+                {filtered && <Link href="/people" className="text-sm font-semibold text-primary hover:underline">Clear filters</Link>}
+                <span role="group" aria-label="Layout" className="inline-flex rounded-lg border border-border bg-sunken p-0.5">
+                  <Link href={href({ view: '' })} aria-label="Card layout" aria-current={view === 'grid' ? 'true' : undefined} className={cn('rounded-md p-1.5', view === 'grid' ? 'bg-card text-foreground shadow-sm ring-1 ring-border' : 'text-ink-2 hover:text-foreground')}><LayoutGrid aria-hidden className="size-4" /></Link>
+                  <Link href={href({ view: 'list' })} aria-label="Compact list layout" aria-current={view === 'list' ? 'true' : undefined} className={cn('rounded-md p-1.5', view === 'list' ? 'bg-card text-foreground shadow-sm ring-1 ring-border' : 'text-ink-2 hover:text-foreground')}><List aria-hidden className="size-4" /></Link>
+                </span>
+              </div>
             </div>
           </div>
-        ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {suggestions
-              ? suggestions.map((s) => <PersonCard key={s.card.id} person={s.card} reason={s.reason} />)
-              : cards.map((c) => <PersonCard key={c.id} person={c} />)}
-          </ul>
         )}
-        {(nextHref || sp.cur) && (
-          <nav aria-label="Pagination" className="mt-8 flex items-center justify-between text-sm">
-            {sp.cur ? <Link href={`/people${filtered ? `?${new URLSearchParams({ ...(q && { q }), ...(lens && { lens }), ...(skill && { skill }), ...(avail && { avail }), ...(topic && { topic }) }).toString()}` : ''}`} className="text-muted-foreground hover:text-foreground hover:underline">Back to the first page</Link> : <span />}
-            {nextHref && <Link href={nextHref} className="font-medium text-primary hover:underline">Show more people</Link>}
-          </nav>
-        )}
-      </section>
-      <p className="mt-10 text-xs text-muted-foreground">
-        Members who turned off suggestions do not appear here. You can change that in your settings.
-      </p>
-    </main>
+
+        <section aria-label="Results">
+          {shown.length === 0 ? (
+            <EmptyState
+              art={filtered || suggestions ? 'no-results' : 'people'}
+              title={suggestions ? 'No close matches yet' : filtered ? 'No one matches those filters yet' : 'No one is listed yet'}
+              description={suggestions ? 'Nobody\u2019s skills and time line up with this need right now. Browse everyone, or invite someone who could help.' : filtered ? 'Loosen a filter, or invite someone you know with this skill. Every great idea table starts with one more chair.' : 'Invite someone you know with a skill an idea is missing.'}
+              action={<>
+                <CopyInvite />
+                {(filtered || suggestions) && <Link href="/people" className={buttonVariants({ variant: 'ghost' })}>{suggestions ? 'Browse everyone' : 'Clear filters'}</Link>}
+              </>}
+            />
+          ) : (
+            <ul className={cn('stagger', view === 'list' ? 'grid gap-2.5' : 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3')}>
+              {suggestions
+                ? suggestions.map((s) => <PersonCard key={s.card.id} person={s.card} reason={s.reason} variant={view} />)
+                : cards.map((c) => <PersonCard key={c.id} person={c} variant={view} />)}
+            </ul>
+          )}
+          {(nextHref || sp.cur) && (
+            <nav aria-label="Pagination" className="mt-10 flex items-center justify-between text-sm">
+              {sp.cur ? <Link href={href({ cur: '' })} className="text-ink-2 hover:text-foreground hover:underline">Back to the first page</Link> : <span />}
+              {nextHref && <Link href={nextHref} className={buttonVariants({ variant: 'outline' })}>Show more people</Link>}
+            </nav>
+          )}
+        </section>
+        <p className="t-caption mt-12 max-w-[62ch]">
+          Members who turned off suggestions do not appear here. You can change that in your <Link href="/settings#availability" className="underline underline-offset-2">settings</Link>.
+        </p>
+      </Container>
+    </PageShell>
   );
 }

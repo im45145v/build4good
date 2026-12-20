@@ -1,4 +1,8 @@
-import { ShieldCheck } from 'lucide-react';
+import { Ban, CheckCheck as HandCheck, ShieldCheck, Sparkles, TriangleAlert, Vote } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
+import { EmptyState } from '@/components/ui/empty-state';
+import { LensGlyph, LensDots } from '@/components/brand/lens-motifs';
+import { lensStyle } from '@/components/brand/lens-icons';
 import { createClient } from '@/lib/supabase/server';
 import type { TabProps } from '@/components/build/tabs';
 import { aiDisabledByEnv, readConfig } from '@/lib/ai/provider';
@@ -41,10 +45,12 @@ function findActiveRun(runs: RunRow[]): RunRow | undefined {
 
 function Disclaimer({ text }: { text: string }) {
   return (
-    <p className="flex items-start gap-2 text-xs text-muted-foreground">
+    <div className="flex items-start gap-2 rounded-lg border border-dashed border-input bg-sunken px-3 py-2 text-xs text-ink-2">
       <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-      <span><strong className="font-semibold">AI-generated, not professional advice.</strong> {text}</span>
-    </p>
+      <p>
+        <strong className="font-semibold text-foreground">AI-generated &middot; not professional advice.</strong> {text}
+      </p>
+    </div>
   );
 }
 
@@ -59,16 +65,40 @@ export async function AiTab({ project, userId, canManage }: TabProps) {
   const enabled = Boolean(proj?.ai_enabled);
 
   const header = (
-    <header className="space-y-3 rounded-2xl border bg-card p-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold">AI collaborators</h2>
-        <AiBadge />
+    <header className="relative overflow-hidden rounded-2xl border border-border bg-raised p-5 shadow-sm sm:p-6">
+      <div aria-hidden className="pointer-events-none absolute -left-8 -top-8 size-32 rounded-full bg-primary/10 blur-2xl" />
+      <div className="relative grid gap-4">
+        <div className="flex items-start gap-3">
+          <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <Sparkles className="size-5" />
+          </span>
+          <div className="grid gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="t-h2">AI collaborators</h2>
+              <AiBadge />
+            </div>
+            <p className="t-small max-w-[62ch] text-ink-2">
+              AI lenses add one perspective each: sharpening the problem, stress-testing it, spotting legal or accessibility questions.
+            </p>
+          </div>
+        </div>
+        <ul className="flex flex-wrap gap-2 text-xs font-medium">
+          {[
+            [Ban, 'Never posts as a person'],
+            [Vote, 'Never votes'],
+            [HandCheck, 'Waits for a maintainer to accept'],
+          ].map(([I, t]) => {
+            const Icon = I as typeof Ban;
+            return (
+              <li key={t as string} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-ink-2">
+                <Icon aria-hidden className="size-3.5 text-primary" />
+                {t as string}
+              </li>
+            );
+          })}
+        </ul>
+        <AiToggle projectId={project.id} enabled={enabled} canManage={canManage} />
       </div>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        AI lenses add one perspective each: sharpening the problem, stress-testing it, spotting legal or accessibility questions.
-        They never post as people, never vote, and never change anything on their own. Every suggestion waits for a maintainer to accept it.
-      </p>
-      <AiToggle projectId={project.id} enabled={enabled} canManage={canManage} />
     </header>
   );
 
@@ -77,9 +107,7 @@ export async function AiTab({ project, userId, canManage }: TabProps) {
       <div className="space-y-5">
         {header}
         {!canManage && (
-          <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-            The maintainers have not invited AI collaborators to this idea.
-          </p>
+          <EmptyState compact art="threads" title="No AI collaborators here" description="The maintainers have not invited AI collaborators to this idea." />
         )}
       </div>
     );
@@ -140,7 +168,7 @@ export async function AiTab({ project, userId, canManage }: TabProps) {
   }) | undefined;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       {header}
 
       <RunPanel
@@ -149,22 +177,22 @@ export async function AiTab({ project, userId, canManage }: TabProps) {
       />
 
       {report && reportContent && (
-        <section aria-labelledby="ai-report" className="space-y-4 rounded-2xl border bg-card p-5">
+        <section aria-labelledby="ai-report" className="space-y-5 rounded-2xl border border-border bg-raised p-5 shadow-md sm:p-7">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id="ai-report" className="text-lg font-semibold">Incubation report</h2>
+            <h2 id="ai-report" className="t-h2">Incubation report</h2>
             <AiBadge />
-            <span className="text-xs text-muted-foreground">{relativeTime(report.created_at)}{report.model ? ` \u00b7 ${report.model}` : ''}</span>
+            <span className="t-caption">{relativeTime(report.created_at)}{report.model ? ` \u00b7 ${report.model}` : ''}</span>
+            {reportContent.lenses && <LensDots className="ml-auto" size={26} slugs={reportContent.lenses.filter((l) => l.status === 'succeeded').map((l) => lensName(l.lens).discipline)} />}
           </div>
           {report.hidden_at && (
-            <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
-              Held by safety checks and visible only to maintainers and moderators.
-              {report.hidden_reason ? ` (${report.hidden_reason})` : ''}
-            </p>
+            <Alert kind="warning" title="Held by safety checks">
+              Visible only to maintainers and moderators.{report.hidden_reason ? ` (${report.hidden_reason})` : ''}
+            </Alert>
           )}
-          <p className="leading-relaxed">{reportContent.summary}</p>
+          <p className="t-lead max-w-[62ch] text-foreground">{reportContent.summary}</p>
           {reportContent.headline_risks && reportContent.headline_risks.length > 0 && (
-            <div>
-              <h3 className="mb-1.5 text-sm font-semibold">Headline risks</h3>
+            <div className="rounded-xl border border-warning/30 bg-warning-soft/60 p-4">
+              <h3 className="t-h4 mb-2 flex items-center gap-2"><TriangleAlert aria-hidden className="size-4 text-warning" />Headline risks</h3>
               <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
                 {reportContent.headline_risks.map((r, i) => <li key={i}>{r}</li>)}
               </ul>
@@ -173,11 +201,11 @@ export async function AiTab({ project, userId, canManage }: TabProps) {
           <FlagList flags={report.safety_flags} />
           {reportContent.conflicts && reportContent.conflicts.length > 0 && (
             <div>
-              <h3 className="mb-1.5 text-sm font-semibold">Where the lenses disagree</h3>
-              <ul className="space-y-2 text-sm">
+              <h3 className="t-h4 mb-2">Where the lenses disagree</h3>
+              <ul className="grid gap-2 text-sm sm:grid-cols-2">
                 {reportContent.conflicts.map((c, i) => (
-                  <li key={i} className="rounded-lg border p-3"><strong>{c.topic}</strong>
-                    <ul className="mt-1 list-disc pl-5">{c.views.map((v, j) => <li key={j}>{v}</li>)}</ul>
+                  <li key={i} className="rounded-lg border border-border bg-card p-3"><strong>{c.topic}</strong>
+                    <ul className="mt-1 list-disc pl-5 text-ink-2">{c.views.map((v, j) => <li key={j}>{v}</li>)}</ul>
                   </li>
                 ))}
               </ul>
@@ -185,7 +213,7 @@ export async function AiTab({ project, userId, canManage }: TabProps) {
           )}
           {reportContent.lenses && (
             <div>
-              <h3 className="mb-1.5 text-sm font-semibold">Lenses in this report</h3>
+              <h3 className="t-h4 mb-2">Lenses in this report</h3>
               <ul className="flex flex-wrap gap-2 text-sm">
                 {reportContent.lenses.map((l) => {
                   const n = lensName(l.lens);
@@ -194,7 +222,7 @@ export async function AiTab({ project, userId, canManage }: TabProps) {
                       {l.status === 'succeeded' ? (
                         <a href={`#lens-${l.lens}`} className="underline-offset-4 hover:underline"><LensChip discipline={n.discipline} name={n.name} /></a>
                       ) : (
-                        <span className="text-muted-foreground">
+                        <span className="text-ink-2">
                           <LensChip discipline={n.discipline} name={n.name} className="opacity-60" />{' '}
                           {l.status === 'skipped' ? 'skipped to stay within budget' : `unavailable (${aiErrorMessage(l.error_code).toLowerCase().replace(/\.$/, '')})`}
                         </span>
@@ -212,16 +240,18 @@ export async function AiTab({ project, userId, canManage }: TabProps) {
 
       {(open.length > 0 || decided.length > 0) && (
         <section aria-labelledby="ai-proposals" className="space-y-3">
-          <h2 id="ai-proposals" className="text-lg font-semibold">Proposals</h2>
-          {canManage ? (
-            <p className="text-sm text-muted-foreground">Accepting creates a normal record that you and the team own. Rejecting stops the AI from suggesting the same thing again.</p>
-          ) : (
-            <p className="text-sm text-muted-foreground">Maintainers decide which proposals become needs, milestones or questions.</p>
-          )}
+          <div>
+            <h2 id="ai-proposals" className="t-h2">Proposals <span className="t-num text-base font-normal text-ink-3">{open.length}</span></h2>
+            <p className="t-small text-ink-2">
+              {canManage
+                ? 'Accepting creates a normal record that you and the team own. Rejecting stops the AI from suggesting the same thing again.'
+                : 'Maintainers decide which proposals become needs, milestones or questions.'}
+            </p>
+          </div>
           {open.length > 0 && <ProposalList proposals={open} slug={project.slug} canManage={canManage} />}
           {decided.length > 0 && (
             <details className="text-sm">
-              <summary className="min-h-9 cursor-pointer select-none py-1.5 font-medium">Decided ({decided.length})</summary>
+              <summary className="min-h-9 cursor-pointer select-none py-1.5 font-semibold">Decided ({decided.length})</summary>
               <div className="mt-2"><ProposalList proposals={decided} slug={project.slug} canManage={false} /></div>
             </details>
           )}
@@ -230,22 +260,23 @@ export async function AiTab({ project, userId, canManage }: TabProps) {
 
       {lensOutputs.length > 0 && (
         <section aria-labelledby="ai-lenses" className="space-y-3">
-          <h2 id="ai-lenses" className="text-lg font-semibold">Lens outputs</h2>
-          <ul className="space-y-3">
+          <h2 id="ai-lenses" className="t-h2">Lens outputs</h2>
+          <ul className="grid gap-3">
             {lensOutputs.map((o) => {
               const def = lensDef(o.lens);
               const n = lensName(o.lens);
               return (
-                <li key={o.id} id={`lens-${o.lens}`} className="scroll-mt-20 rounded-xl border bg-card">
+                <li key={o.id} id={`lens-${o.lens}`} style={lensStyle(n.discipline)} className="scroll-mt-20 overflow-hidden rounded-xl border border-border border-l-4 border-l-[hsl(var(--lens-h)_55%_50%)] bg-card shadow-xs">
                   <details open={lensOutputs.length === 1}>
-                    <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2 px-4 py-3">
-                      <LensChip discipline={n.discipline} name={n.name} />
+                    <summary className="flex min-h-14 cursor-pointer flex-wrap items-center gap-2.5 px-4 py-3">
+                      <LensGlyph slug={n.discipline} size={32} />
+                      <span className="t-h4">{n.name}</span>
                       <AiBadge />
-                      <span className="text-xs text-muted-foreground">{relativeTime(o.created_at)}{o.model ? ` \u00b7 ${o.model}` : ''}</span>
-                      {o.hidden_at && <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-xs">Held for review</span>}
+                      <span className="t-caption">{relativeTime(o.created_at)}{o.model ? ` \u00b7 ${o.model}` : ''}</span>
+                      {o.hidden_at && <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning">Held for review</span>}
                     </summary>
-                    <div className="space-y-4 border-t px-4 py-4">
-                      <p className="leading-relaxed">{String(o.content.summary ?? '')}</p>
+                    <div className="space-y-4 border-t border-dashed border-input px-4 py-4">
+                      <p className="max-w-[68ch] leading-relaxed">{String(o.content.summary ?? '')}</p>
                       <FlagList flags={o.safety_flags} />
                       <ContentView content={o.content} />
                       <Disclaimer text={String(o.content.disclaimer ?? def?.disclaimer ?? '')} />
@@ -261,13 +292,13 @@ export async function AiTab({ project, userId, canManage }: TabProps) {
 
       {runs.length > 0 && (
         <section aria-labelledby="ai-history" className="space-y-2">
-          <h2 id="ai-history" className="text-lg font-semibold">Run history</h2>
-          <ul className="divide-y rounded-xl border text-sm">
+          <h2 id="ai-history" className="t-h3">Run history</h2>
+          <ul className="divide-y divide-dashed divide-input rounded-xl border border-border bg-card text-sm">
             {runs.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
-                <span className="font-medium">{r.kind === 'incubation' ? 'Incubation' : lensName(r.lens ?? '').name}</span>
-                <span className="text-muted-foreground">{r.status}{r.error_code ? ` (${r.error_code})` : ''}</span>
-                <span className="ml-auto text-xs text-muted-foreground">
+                <span className="font-semibold">{r.kind === 'incubation' ? 'Incubation' : lensName(r.lens ?? '').name}</span>
+                <span className={r.status === 'failed' ? 'text-destructive' : 'text-ink-2'}>{r.status}{r.error_code ? ` (${r.error_code})` : ''}</span>
+                <span className="t-num ml-auto text-xs text-ink-3">
                   {relativeTime(r.created_at)}{r.model ? ` \u00b7 ${r.model}` : ''}
                   {r.tokens_in != null ? ` \u00b7 ${(r.tokens_in ?? 0) + (r.tokens_out ?? 0)} tokens` : ''}
                 </span>
@@ -278,9 +309,7 @@ export async function AiTab({ project, userId, canManage }: TabProps) {
       )}
 
       {!report && lensOutputs.length === 0 && (
-        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-          No AI output yet. {userId ? 'Pick a lens above to get started.' : 'Sign in to ask a lens.'}
-        </p>
+        <EmptyState compact art="threads" title="No AI output yet" description={userId ? 'Pick lenses above and incubate the idea to get started.' : 'Sign in to ask a lens.'} />
       )}
     </div>
   );

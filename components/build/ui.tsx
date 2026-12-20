@@ -1,16 +1,15 @@
 import type { ReactNode } from 'react';
+import { buttonVariants } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 
 export const fieldCls =
-  'min-h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-3 py-2 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:min-h-9 sm:text-sm dark:bg-input/30';
+  'min-h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 py-2 text-base text-foreground shadow-[inset_0_1px_2px_oklch(0.3_0.04_60/0.06)] outline-none transition-[border-color,box-shadow] placeholder:text-ink-3 hover:border-ring/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 disabled:opacity-50 sm:min-h-9 sm:text-sm';
 
-export const btnPrimary =
-  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/80 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 sm:min-h-9';
-
-export const btnOutline =
-  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 sm:min-h-9 dark:border-input dark:bg-input/30';
-
-export const btnGhost =
-  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 sm:min-h-8';
+export const btnPrimary = buttonVariants({ variant: 'primary' });
+export const btnOutline = buttonVariants({ variant: 'outline' });
+export const btnGhost = buttonVariants({ variant: 'ghost' });
+export const btnSoft = buttonVariants({ variant: 'secondary' });
+export const btnSm = buttonVariants({ variant: 'outline', size: 'sm' });
 
 export function Field({
   id,
@@ -20,16 +19,16 @@ export function Field({
 }: {
   id: string;
   label: string;
-  hint?: string;
+  hint?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium">
+      <label htmlFor={id} className="block text-sm font-semibold">
         {label}
       </label>
       {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-[0.8125rem] text-ink-3">{hint}</p>}
     </div>
   );
 }
@@ -42,9 +41,9 @@ export function FormMessage({ error, message }: { error?: string; message?: stri
       aria-live="polite"
       className={
         error
-          ? 'text-sm text-destructive'
+          ? 'text-sm font-medium text-destructive'
           : message
-            ? 'text-sm text-emerald-700 dark:text-emerald-400'
+            ? 'text-sm font-medium text-success'
             : 'sr-only'
       }
     >
@@ -57,40 +56,46 @@ export function SectionTitle({
   children,
   count,
   action,
+  hint,
 }: {
   children: ReactNode;
   count?: number;
   action?: ReactNode;
+  hint?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-base font-semibold">
-        {children}
-        {count !== undefined && (
-          <span className="ml-1.5 text-sm font-normal text-muted-foreground">{count}</span>
-        )}
-      </h2>
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+      <div className="grid gap-0.5">
+        <h2 className="t-h3 flex items-baseline gap-2">
+          {children}
+          {count !== undefined && <span className="t-num text-sm font-normal text-ink-3">{count}</span>}
+        </h2>
+        {hint && <p className="t-small max-w-[60ch] text-ink-2">{hint}</p>}
+      </div>
       {action}
     </div>
   );
 }
 
+const ART_FOR: Record<string, 'needs' | 'people' | 'threads' | 'no-results'> = { needs: 'needs', people: 'people', threads: 'threads', 'no-results': 'no-results' };
+
+/** Empty moment with a brand illustration. `art` picks it; `icon` is accepted for older call sites and ignored. */
 export function EmptyBlock({
-  icon,
   title,
   children,
+  art = 'threads',
+  action,
 }: {
-  icon: ReactNode;
+  icon?: ReactNode;
   title: string;
   children?: ReactNode;
+  art?: keyof typeof ART_FOR;
+  action?: ReactNode;
 }) {
-  return (
-    <div className="rounded-2xl border border-dashed border-border/70 px-6 py-10 text-center">
-      <div aria-hidden className="mx-auto flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        {icon}
-      </div>
-      <p className="mt-3 font-medium">{title}</p>
-      {children && <div className="mt-1 text-sm text-muted-foreground">{children}</div>}
-    </div>
-  );
+  return <EmptyState compact art={ART_FOR[art]} title={title} description={children} action={action} />;
 }
+
+/** Shared look for the "Add a ..." disclosure forms. */
+export const detailsCls = 'rounded-xl border border-dashed border-input bg-sunken/50 p-4 text-sm';
+export const summaryCls =
+  'flex min-h-10 cursor-pointer items-center gap-2 rounded-md font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/45';

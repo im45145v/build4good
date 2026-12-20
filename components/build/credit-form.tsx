@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react';
 import { Award } from 'lucide-react';
-import { Field, FormMessage, btnPrimary, fieldCls } from '@/components/build/ui';
+import { Field, FormMessage, btnPrimary, fieldCls, detailsCls, summaryCls } from '@/components/build/ui';
 import { creditContributor } from '@/lib/actions/build';
 import type { ActionState } from '@/lib/build/server-types';
 import { DISCIPLINES } from '@/lib/disciplines';
@@ -18,14 +18,14 @@ export default function CreditForm({
   const [state, action, pending] = useActionState<ActionState, FormData>(creditContributor, {});
   if (members.length === 0) return null;
   return (
-    <details className="rounded-xl border border-border/70 p-4 text-sm">
-      <summary className="flex min-h-10 cursor-pointer items-center gap-2 font-medium focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+    <details className={detailsCls}>
+      <summary className={summaryCls}>
         <Award aria-hidden className="size-4" />
         Credit someone&apos;s work
       </summary>
       <form action={action} className="mt-3 space-y-3">
         <input type="hidden" name="project_id" value={projectId} />
-        <p className="text-muted-foreground">
+        <p className="text-ink-2">
           For work that happened off the board: a legal read, a site visit, a call. It shows on their profile.
         </p>
         <Field id="credit-who" label="Who">

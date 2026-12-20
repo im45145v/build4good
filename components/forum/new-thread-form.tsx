@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { useActionState, useId, useState } from 'react';
-import { Send } from 'lucide-react';
+import { CircleHelp, MessagesSquare, PenLine, Send, UserSearch, BookMarked, Megaphone, Repeat2, type LucideIcon } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { cn } from 'cn';
 import { createThread, type ForumState } from '@/lib/actions/forum';
 import { THREAD_TEMPLATES, templateFor } from '@/lib/forum/templates';
@@ -11,6 +13,16 @@ import { DISCIPLINES, getDiscipline } from '@/lib/disciplines';
 import { FORUM_LIMITS } from '@/lib/forum/types';
 import { BodyEditor, DisclaimerAck, LensPrompt, LensSelect } from '@/components/forum/editor-parts';
 import LensBadge from '@/components/forum/lens-badge';
+
+const TYPE_ART: Record<string, { Icon: LucideIcon; hue: number }> = {
+  question: { Icon: CircleHelp, hue: 215 },
+  critique_request: { Icon: PenLine, hue: 330 },
+  expert_wanted: { Icon: UserSearch, hue: 262 },
+  resource: { Icon: BookMarked, hue: 175 },
+  discussion: { Icon: MessagesSquare, hue: 45 },
+  retro: { Icon: Repeat2, hue: 28 },
+  update: { Icon: Megaphone, hue: 150 },
+};
 
 export default function NewThreadForm({
   projectId,
@@ -71,33 +83,43 @@ export default function NewThreadForm({
       <input type="hidden" name="type" value={type} />
 
       <fieldset>
-        <legend className="text-sm font-medium">What kind of thread is this?</legend>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {templates.map((t) => (
-            <label
-              key={t.kind}
-              className={cn(
-                'flex min-h-16 cursor-pointer flex-col justify-center rounded-xl border px-4 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
-                type === t.kind ? 'border-primary/60 bg-primary/10' : 'border-border/70 hover:border-primary/40'
-              )}
-            >
-              <input
-                type="radio"
-                name="type_choice"
-                value={t.kind}
-                checked={type === t.kind}
-                onChange={() => pickType(t.kind)}
-                className="sr-only"
-              />
-              <span className="text-sm font-semibold">{t.label}</span>
-              <span className="text-xs text-muted-foreground">{t.blurb}</span>
-            </label>
-          ))}
+        <legend className="t-h4">What kind of thread is this?</legend>
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+          {templates.map((t) => {
+            const art = TYPE_ART[t.kind] ?? TYPE_ART.discussion;
+            const on = type === t.kind;
+            return (
+              <label
+                key={t.kind}
+                style={{ ['--lens-h' as string]: art.hue } as React.CSSProperties}
+                className={cn(
+                  'lift flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+                  on ? 'border-primary bg-primary-soft ring-1 ring-primary' : 'border-border bg-card hover:border-ring/60'
+                )}
+              >
+                <input
+                  type="radio"
+                  name="type_choice"
+                  value={t.kind}
+                  checked={on}
+                  onChange={() => pickType(t.kind)}
+                  className="sr-only"
+                />
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--lens-h)_70%_92%)] text-[hsl(var(--lens-h)_55%_32%)] dark:bg-[hsl(var(--lens-h)_40%_20%)] dark:text-[hsl(var(--lens-h)_70%_80%)]">
+                  <art.Icon aria-hidden className="size-5" />
+                </span>
+                <span className="min-w-0 leading-snug">
+                  <span className="block text-sm font-semibold">{t.label}</span>
+                  <span className="block text-xs text-ink-2">{t.blurb}</span>
+                </span>
+              </label>
+            );
+          })}
         </div>
       </fieldset>
 
       <div>
-        <label htmlFor={titleId} className="text-sm font-medium">
+        <label htmlFor={titleId} className="text-sm font-semibold">
           Title
         </label>
         <input
@@ -109,16 +131,16 @@ export default function NewThreadForm({
           minLength={FORUM_LIMITS.TITLE_MIN}
           maxLength={FORUM_LIMITS.TITLE_MAX}
           placeholder={template.titlePlaceholder}
-          className="mt-1.5 min-h-11 w-full rounded-xl border border-border/70 bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+          className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-3.5 font-display text-lg font-semibold outline-none placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:text-ink-3 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
         />
       </div>
 
       {type === 'expert_wanted' && (
         <fieldset>
-          <legend className="text-sm font-medium">
+          <legend className="text-sm font-semibold">
             Which lenses do you need? <span className="font-normal text-muted-foreground">Pick up to three.</span>
           </legend>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="relative mt-2 flex flex-wrap gap-2">
             {DISCIPLINES.map((d) => {
               const on = wanted.includes(d.slug);
               return (
@@ -163,23 +185,19 @@ export default function NewThreadForm({
 
       <DisclaimerAck lens={lens} disclaimer={disclaimer} checked={ack} onChange={setAck} />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
-        >
-          <Send className="size-4" aria-hidden />
+      {state.error && (
+        <Alert kind="danger" title="That did not post">
+          {state.error} Your text is still here.
+        </Alert>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 border-t border-dashed border-input pt-5">
+        <Button type="submit" size="lg" loading={pending} leadingIcon={<Send aria-hidden />}>
           {pending ? 'Posting…' : lens === 'general' ? 'Start thread' : postButtonLabel(lens)}
-        </button>
-        <Link href={`/projects/${slug}`} className="min-h-11 py-2.5 text-sm text-muted-foreground hover:text-foreground">
+        </Button>
+        <Link href={`/projects/${slug}`} className="rounded-md px-2 py-2 text-sm text-ink-2 hover:text-foreground">
           Cancel
         </Link>
-        {state.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {state.error} Your text is still here.
-          </p>
-        )}
       </div>
     </form>
   );

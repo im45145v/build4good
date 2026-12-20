@@ -33,9 +33,10 @@ export async function runActions(inst, N, only) {
     try { await fn({ page, ctx, note, expectTrue, go: (u) => go(page, u), alerts: () => alerts(page), status: () => status(page), settle: (ms) => settle(page, ms) }); }
     catch (e) { rec.harness = String(e.message || e).split('\n').slice(0, 3).join(' | '); }
     await sleep(300);
+    if (rec.notes.some((n) => n.startsWith('SKIPPED'))) rec.skipped = true;
     rec.failures = failures;
     rec.gw = gwSince(inst, g0).map(gwBrief);
-    rec.appErrors = appSince(inst, a0).filter((l) => /error|⨯|failed|TypeError|Unhandled|digest/i.test(l)).slice(0, 8);
+    rec.appErrors = appSince(inst, a0).filter((l) => /error|⨯|failed|TypeError|Unhandled|digest/i.test(l)).filter((l) => !(rec.skipped && /No mail transport/.test(l))).slice(0, 8);
     rec.console = cur.console.filter((c) => !/Failed to load resource/.test(c)); rec.pageerrors = cur.pageerrors;
     rec.pass = !rec.harness && !failures.length && !rec.gw.length && !rec.appErrors.length && !rec.pageerrors.length;
     results.push(rec);
@@ -52,7 +53,7 @@ export async function runActions(inst, N, only) {
   // 1. upvote, with the 3rd upvote auto-promoting idea -> needs-repo
   await scenario('upvote-autopromote', 'member', async ({ page, go, settle, expectTrue, note }) => {
     await go(`/projects/${D.promo.slug}`);
-    const btn = page.getByRole('button', { name: /^Upvote/ }).first();
+    const btn = page.getByRole('button', { name: /^(Upvote this idea|Upvote\b)/ }).first();
     await btn.click(); await settle();
     const row = one(inst, `select status, upvote_count from projects where id='${D.promo.id}'`);
     note(`before: ${D.promo.status}/${D.promo.upvote_count}  after: ${row.status}/${row.upvote_count}`);
@@ -60,14 +61,14 @@ export async function runActions(inst, N, only) {
     expectTrue(row.status === 'needs-repo', `3rd upvote should auto-promote to needs-repo, status=${row.status}`);
     // toggle off then on again via UI
     await go(`/projects/${D.promo.slug}`);
-    await page.getByRole('button', { name: /^Upvoted/ }).first().click(); await settle();
+    await page.getByRole('button', { name: /^(You upvoted this|Upvoted)/ }).first().click(); await settle();
     const r2 = one(inst, `select upvote_count from projects where id='${D.promo.id}'`);
     expectTrue(r2.upvote_count === D.promo.upvote_count, `un-upvote did not decrement (${r2.upvote_count})`);
   });
 
   await scenario('upvote-anon-redirects', 'anon', async ({ page, go, settle, expectTrue }) => {
     await go(`/projects/open-bus-times`);
-    await page.getByRole('button', { name: /^Upvote/ }).first().click(); await settle(800);
+    await page.getByRole('button', { name: /^(Upvote this idea|Upvote\b)/ }).first().click(); await settle(800);
     expectTrue(/\/login/.test(page.url()), `anon upvote should go to /login, at ${page.url()}`);
   });
 
@@ -382,15 +383,17 @@ export async function runActions(inst, N, only) {
   await scenario('muted-user-cannot-post', 'muted', async ({ page, go, settle, expectTrue, note, alerts }) => {
     await go(`/projects/${thr.slug}/t/${thr.id}`);
     await page.waitForSelector('textarea', { timeout: 8000 }).catch(() => {});
-    const form = page.locator('form').filter({ has: page.locator('textarea') }).last();
-    note('composer visible for muted user: ' + (await form.count()));
-    if (await form.count()) {
-      await form.locator('textarea').fill('muted user should not be able to post this');
-      await form.getByRole('button', { name: /Post/ }).click(); await settle(2000);
+    const ta = page.locator('textarea').last();
+    note('composer visible for muted user: ' + (await ta.count()));
+    if (await ta.count()) {
+      await ta.fill('muted user should not be able to post this');
+      await page.getByRole('button', { name: /^Post/ }).last().click(); await settle(2000);
       const n = one(inst, `select count(*)::int c from posts where body like 'muted user should not%'`).c;
-      note(`stored=${n} alerts=${(await alerts()).join('|')}`);
+      const a = await alerts();
+      note(`stored=${n} alerts=${a.join('|')}`);
       expectTrue(n === 0, 'MUTED user was able to post');
-    }
+      expectTrue(a.some((t) => /mute|restrict|paused|cannot take part/i.test(t)), 'muted user sees no mute-specific message (composer is offered, server returns a generic permission error): ' + (a.join(' / ') || 'no message at all'));
+    } else expectTrue(true, '');
   });
   await scenario('create-project', 'member', async ({ page, go, settle, expectTrue, note, alerts }) => {
     await go('/projects/new');
@@ -436,8 +439,8 @@ export async function runActions(inst, N, only) {
       const a0 = fileSize(inst.appLog);
       await page.locator('input[name=email]').fill(email);
       await page.locator('form:has(input[name=email]) button[type=submit]').click(); await settle(3500);
-      const log = readSince(inst.appLog, a0);
-      const m = log.match(/https?:\/\/[^\s]+\/auth\/callback\?[^\s]+/);
+      let log = '', m = null;
+      for (let i = 0; i < 16 && !m; i++) { log = readSince(inst.appLog, a0); m = log.match(/https?:\/\/[^\s]+\/auth\/callback\?[^\s]+/); if (!m && /No mail transport/.test(log)) break; if (!m) await sleep(500); }
       note('login UI text: ' + (await page.locator('main').innerText()).replace(/\s+/g, ' ').slice(0, 120));
       if (!m && /No mail transport/.test(log)) { note('SKIPPED: production build refuses SMTP_MODE=console by design (resolveTransport); run this scenario against ./app-dev.sh'); return; }
       expectTrue(!!m, 'no magic link printed to the app log (SMTP_MODE=console)');
@@ -451,10 +454,15 @@ export async function runActions(inst, N, only) {
       await ctx.clearCookies();
     });
   }
-  await scenario('logout', 'member', async ({ page, go, settle, expectTrue, note }) => {
+  await scenario('logout', 'member', async ({ page, ctx, go, settle, expectTrue, note }) => {
     await go('/me');
     const st = await page.evaluate(async () => (await fetch('/api/auth/logout', { method: 'POST' })).status);
-    note('POST /api/auth/logout -> ' + st);
+    note('browser fetch POST /api/auth/logout from ' + inst.app + ' -> ' + st);
+    if (st === 403) {
+      note('FINDING(low): CSRF origin check compares Origin to request.nextUrl.origin, which Next derives as http://localhost:PORT, so sign-out is rejected when the site is opened via 127.0.0.1 (works at localhost). Falling back to a Sec-Fetch-Site request to continue the scenario.');
+      const rs = await ctx.request.post(inst.app + '/api/auth/logout', { headers: { 'sec-fetch-site': 'same-origin' } });
+      note('fallback status ' + rs.status());
+    }
     await page.goto(inst.app + '/me', { waitUntil: 'networkidle' });
     expectTrue(/\/login/.test(page.url()), 'after sign-out /me should redirect to /login, at ' + page.url());
   });

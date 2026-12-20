@@ -1,34 +1,70 @@
+import { buttonVariants } from '@/components/ui/button';
+import { Switch } from '@/components/ui/input';
 import { cn } from 'cn';
 
+// Thin presentational helpers kept for call-site compatibility; they resolve to the design-system primitives.
 export const inputCls =
-  'h-9 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
+  'h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base text-foreground shadow-[inset_0_1px_2px_oklch(0.3_0.04_60/0.06)] outline-none transition-[border-color,box-shadow] placeholder:text-ink-3 hover:border-ring/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 md:text-sm';
 export const textareaCls =
-  'min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
-export const primaryBtn =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/80 focus-visible:outline-2 focus-visible:outline-ring';
-export const ghostBtn =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border/70 px-4 text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring';
+  'min-h-24 w-full min-w-0 rounded-md border border-input bg-card px-3 py-2.5 text-base leading-relaxed text-foreground shadow-[inset_0_1px_2px_oklch(0.3_0.04_60/0.06)] outline-none transition-[border-color,box-shadow] placeholder:text-ink-3 hover:border-ring/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 md:text-sm';
+export const primaryBtn = buttonVariants();
+export const ghostBtn = buttonVariants({ variant: 'outline' });
+export const softBtn = buttonVariants({ variant: 'secondary', size: 'sm' });
 
 export function Field({
   id, label, hint, children, className,
 }: { id: string; label: string; hint?: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="text-sm font-medium">{label}</label>
+    <div className={cn('grid gap-1.5', className)}>
+      <label htmlFor={id} className="text-sm font-semibold text-foreground">{label}</label>
       {children}
-      {hint && <p id={`${id}-hint`} className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p id={`${id}-hint`} className="text-[0.8125rem] text-ink-3">{hint}</p>}
     </div>
   );
 }
 
+/** Settings panel: anchor target with a serif heading, one card, no nested cards inside. */
 export function Section({
-  id, title, description, children,
-}: { id: string; title: string; description?: string; children: React.ReactNode }) {
+  id, title, description, icon, children,
+}: { id: string; title: string; description?: string; icon?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-24 rounded-2xl border border-border/70 bg-card/50 p-5 sm:p-6">
-      <h2 id={`${id}-h`} className="font-heading text-lg font-semibold">{title}</h2>
-      {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
-      <div className="mt-5">{children}</div>
+    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-28 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-7">
+      <div className="flex items-start gap-3">
+        {icon && <span aria-hidden className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-soft-foreground [&_svg]:size-4.5">{icon}</span>}
+        <div className="grid gap-1">
+          <h2 id={`${id}-h`} className="t-h3">{title}</h2>
+          {description && <p className="t-small max-w-[62ch] text-ink-2">{description}</p>}
+        </div>
+      </div>
+      <div className="mt-6">{children}</div>
     </section>
+  );
+}
+
+/** Label + hint on the left, a native switch on the right. Works in plain server-action forms. */
+export function ToggleRow({
+  name, label, hint, defaultChecked, value, disabled, className,
+}: { name: string; label: string; hint?: string; defaultChecked?: boolean; value?: string; disabled?: boolean; className?: string }) {
+  return (
+    <label className={cn('flex cursor-pointer items-start justify-between gap-5 py-4', className)}>
+      <span className="grid gap-0.5">
+        <span className="text-sm font-semibold">{label}</span>
+        {hint && <span className="text-[0.8125rem] leading-snug text-ink-2">{hint}</span>}
+      </span>
+      <Switch name={name} value={value} defaultChecked={defaultChecked} disabled={disabled} aria-label={label} className="mt-0.5" />
+    </label>
+  );
+}
+
+/** Checkbox that looks like a chip; selected state via :has(). */
+export function ChoiceChip({
+  name, value, label, defaultChecked, icon,
+}: { name: string; value: string; label: string; defaultChecked?: boolean; icon?: React.ReactNode }) {
+  return (
+    <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-input bg-card px-3.5 py-1.5 text-sm font-medium text-ink-2 transition-colors hover:border-ring/60 has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/45">
+      <input type="checkbox" name={name} value={value} defaultChecked={defaultChecked} className="sr-only" />
+      {icon}
+      {label}
+    </label>
   );
 }

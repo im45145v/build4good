@@ -8,13 +8,13 @@ const MAX_CHIPS = 40;
 
 function Chips({ items, empty }: { items: string[]; empty: string }) {
   if (items.length === 0)
-    return <p className="text-sm text-muted-foreground">{empty}</p>;
+    return <p className="text-sm text-ink-2">{empty}</p>;
   return (
     <ul className="flex flex-wrap gap-1.5">
       {items.map((item) => (
         <li
           key={item}
-          className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-secondary-foreground"
+          className="rounded-full border border-border bg-sunken px-2.5 py-0.5 text-xs font-medium text-foreground/85"
         >
           {item}
         </li>
@@ -50,7 +50,7 @@ function ChipEditor({
         <label htmlFor={id} className="text-sm font-medium">
           {label}
         </label>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-ink-2">
           {items.length}/{MAX_CHIPS}
         </span>
       </div>
@@ -67,12 +67,12 @@ function ChipEditor({
           }}
           placeholder={placeholder}
           disabled={items.length >= MAX_CHIPS}
-          className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+          className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none placeholder:text-ink-2 focus-visible:border-ring"
         />
         <button
           type="button"
           onClick={add}
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-border/70 px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex h-8 items-center gap-1 rounded-lg border border-border/70 px-2.5 text-xs text-ink-2 transition-colors hover:text-foreground"
         >
           <Plus className="size-3.5" />
           Add
@@ -83,14 +83,14 @@ function ChipEditor({
           {items.map((item) => (
             <li
               key={item}
-              className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs text-secondary-foreground"
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-sunken px-2.5 py-0.5 text-xs font-medium text-foreground/85"
             >
               {item}
               <button
                 type="button"
                 aria-label={`Remove ${item}`}
                 onClick={() => onChange(items.filter((value) => value !== item))}
-                className="rounded-full text-muted-foreground hover:text-foreground"
+                className="rounded-full text-ink-2 hover:text-foreground"
               >
                 <X className="size-3" />
               </button>
@@ -160,16 +160,16 @@ export default function FactSheet({
   }
 
   return (
-    <section aria-labelledby="factsheet-heading" className="mt-10">
+    <section aria-labelledby="factsheet-heading">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="factsheet-heading" className="font-heading text-xl font-semibold">
+        <h2 id="factsheet-heading" className="t-h2">
           Fact sheet
         </h2>
         {canEdit && !editing && (
           <button
             type="button"
             onClick={startEdit}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 px-2.5 py-1 text-xs text-ink-2 transition-colors hover:text-foreground"
           >
             <Pencil className="size-3.5" />
             Edit
@@ -178,7 +178,7 @@ export default function FactSheet({
       </div>
 
       {editing ? (
-        <div className="mt-4 space-y-5 rounded-xl border border-border/70 bg-card/40 p-4">
+        <div className="mt-4 space-y-5 rounded-xl border border-border bg-sunken p-4">
           <ChipEditor
             label="Features"
             items={draftFeatures}
@@ -208,22 +208,22 @@ export default function FactSheet({
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="inline-flex h-8 items-center rounded-lg px-3 text-sm text-muted-foreground hover:text-foreground"
+              className="inline-flex h-8 items-center rounded-lg px-3 text-sm text-ink-2 hover:text-foreground"
             >
               Cancel
             </button>
           </div>
         </div>
       ) : (
-        <div className="mt-4 grid gap-5 sm:grid-cols-2">
+        <div className="mt-4 grid gap-6 rounded-xl border border-border bg-card p-5 shadow-xs sm:grid-cols-2">
           <div>
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <h3 className="t-h4 mb-2">
               Features
             </h3>
             <Chips items={saved.features} empty="Nothing listed yet." />
           </div>
           <div>
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <h3 className="t-h4 mb-2">
               Tech stack
             </h3>
             <Chips items={saved.techStack} empty="Nothing listed yet." />

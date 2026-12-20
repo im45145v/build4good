@@ -1,4 +1,8 @@
 import { ExternalLink, HandHeart } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { Chip } from '@/components/ui/chip';
+import { Prose } from '@/components/ui/prose';
+import { buttonVariants } from '@/components/ui/button';
 import FlagButton from '@/components/flag-button';
 import MarkdownLite from '@/components/project/markdown-lite';
 import FactSheet from '@/components/project/fact-sheet';
@@ -39,19 +43,16 @@ export default function AboutTab({
 }) {
   const helpNeeded = project.help_needed ?? [];
   return (
-    <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_16rem]">
-      <div className="min-w-0 space-y-8">
+    <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="min-w-0 space-y-10">
         <section aria-labelledby="about-heading">
-          <h2 id="about-heading" className="font-heading text-xl font-semibold">
+          <h2 id="about-heading" className="t-h2">
             About this idea
           </h2>
           {project.body ? (
-            <MarkdownLite
-              text={project.body}
-              className="mt-4 max-w-[68ch] space-y-3 text-[15px] leading-relaxed text-foreground/90"
-            />
+            <MarkdownLite text={project.body} className="prose-b4g mt-4" />
           ) : (
-            <p className="mt-3 text-sm text-muted-foreground">
+            <p className="mt-3 text-sm text-ink-2">
               The proposer has not written a longer description yet. Ask a question in the discussion.
             </p>
           )}
@@ -59,19 +60,19 @@ export default function AboutTab({
 
         {helpNeeded.length > 0 && (
           <section aria-labelledby="help-heading">
-            <h3 id="help-heading" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <h3 id="help-heading" className="t-h4">
               Kinds of help mentioned
             </h3>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {helpNeeded.map((item) => (
-                <span key={item} className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-secondary-foreground">
+                <Chip key={item} tone="marker">
                   {item}
-                </span>
+                </Chip>
               ))}
             </div>
             <a
               href={`/projects/${project.slug}?tab=needs`}
-              className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary/10 px-3 text-sm font-medium text-primary transition-colors hover:bg-primary/20"
+              className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mt-4`}
             >
               <HandHeart className="size-4" aria-hidden />
               See what is needed
@@ -93,13 +94,13 @@ export default function AboutTab({
 
       <div className="flex flex-col gap-4 md:sticky md:top-24 md:self-start">
         {canManage && <ManagePanel projectId={project.id} status={project.status} />}
-        <div className="rounded-2xl border border-border/70 bg-card/50 p-5">
+        <Card className="p-4">
           {project.existing_repo_url && (
             <a
               href={project.existing_repo_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="mb-4 inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+              className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
             >
               <ExternalLink className="size-4" aria-hidden />
               Existing repository
@@ -114,7 +115,7 @@ export default function AboutTab({
           <div className="mt-4">
             <FlagButton itemType="project" itemId={project.id} />
           </div>
-        </div>
+        </Card>
       </div>
     </div>
   );

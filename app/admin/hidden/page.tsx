@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Eye } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { moderateItem } from '@/lib/actions/moderation';
 import { HIDDEN_TYPES, loadHidden, type Preview } from '@/lib/people/admin-data';
-import { btnPrimary, Card, PageHead } from '@/components/admin/ui';
+import { btnGhost, Empty, ListHeading, PageHead, Row, Rows } from '@/components/admin/ui';
 import { requireStaffPage } from '../guard';
 
 export const metadata: Metadata = { title: 'Hidden content — build4good' };
@@ -12,46 +12,56 @@ const LABEL: Record<string, string> = {
   project: 'Ideas', comment: 'Comments', thread: 'Threads', post: 'Replies', need: 'Needs', update: 'Updates',
 };
 
-function Row({ p }: { p: Preview }) {
+function HiddenRow({ p }: { p: Preview }) {
   return (
-    <Card className="flex flex-wrap items-start justify-between gap-3 p-4">
-      <div className="min-w-0 flex-1">
-        {p.href ? <Link href={p.href} className="font-medium hover:text-primary">{p.title}</Link> : <p className="font-medium">{p.title}</p>}
-        {p.context && <span className="text-xs text-muted-foreground"> · {p.context}</span>}
-        {p.excerpt && <p className="line-clamp-2 text-sm text-muted-foreground">{p.excerpt}</p>}
-        <p className="mt-1 text-xs text-muted-foreground">Reason: {p.hiddenReason || 'none given'}</p>
+    <Row className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      <div className="grid min-w-0 flex-1 basis-64 gap-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {p.href ? <Link href={p.href} className="font-semibold hover:text-primary">{p.title}</Link> : <p className="font-semibold">{p.title}</p>}
+          {p.context && <span className="t-caption text-ink-3">in {p.context}</span>}
+        </div>
+        {p.excerpt && <p className="line-clamp-2 text-sm text-ink-2">{p.excerpt}</p>}
+        <p className="t-caption flex items-center gap-1.5 text-ink-3">
+          <EyeOff aria-hidden className="size-3.5" />
+          Reason: {p.hiddenReason || 'none given'}
+        </p>
       </div>
       <form action={moderateItem}>
         <input type="hidden" name="item_type" value={p.type} />
         <input type="hidden" name="item_id" value={p.id} />
         <input type="hidden" name="hide" value="false" />
-        <button type="submit" className={btnPrimary}><Eye aria-hidden="true" className="size-3.5" />Restore</button>
+        <button type="submit" className={btnGhost}><Eye aria-hidden />Restore</button>
       </form>
-    </Card>
+    </Row>
   );
 }
 
 export default async function AdminHiddenPage() {
   const { supabase } = await requireStaffPage('/admin/hidden');
   const lists = await Promise.all(HIDDEN_TYPES.map((t) => loadHidden(supabase, t)));
+  const total = lists.reduce((n, l) => n + l.length, 0);
 
   return (
-    <div className="py-8">
-      <PageHead title="Hidden content">
+    <div>
+      <PageHead title="Hidden content" count={total}>
         Hidden items are invisible to the public. Moderators can restore anything; managers can only restore what they hid.
       </PageHead>
-      {HIDDEN_TYPES.map((t, i) => (
-        <section key={t} aria-labelledby={`h-${t}`} className="mb-10">
-          <h2 id={`h-${t}`} className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-            {LABEL[t]} ({lists[i].length})
-          </h2>
-          {lists[i].length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing hidden here.</p>
-          ) : (
-            <ul className="flex flex-col gap-3">{lists[i].map((p) => <Row key={p.id} p={p} />)}</ul>
-          )}
-        </section>
-      ))}
+      {total === 0 && <Empty>Nothing is hidden. When someone hides an idea or reply, it waits here to be restored.</Empty>}
+      <div className="grid gap-8">
+        {HIDDEN_TYPES.map((t, i) =>
+          lists[i].length === 0 ? null : (
+            <section key={t} aria-labelledby={`h-${t}`}>
+              <ListHeading id={`h-${t}`} count={lists[i].length}>{LABEL[t]}</ListHeading>
+              <Rows>{lists[i].map((p) => <HiddenRow key={p.id} p={p} />)}</Rows>
+            </section>
+          )
+        )}
+      </div>
+      {total > 0 && (
+        <p className="t-caption mt-6 text-ink-3">
+          Nothing hidden under: {HIDDEN_TYPES.filter((_, i) => lists[i].length === 0).map((t) => LABEL[t]).join(', ') || 'none'}.
+        </p>
+      )}
     </div>
   );
 }

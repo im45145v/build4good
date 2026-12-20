@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { CURATED_TAGS, type CuratedTag } from '@/lib/tags';
 import ProjectForm from '@/components/project-form';
+import { PageHeader } from '@/components/ui/page-header';
+import { Container, PageShell } from '@/components/ui/layout';
 
 export const metadata: Metadata = {
   title: 'Post an idea — build4good',
@@ -34,17 +36,16 @@ export default async function NewProjectPage() {
     tagRows && tagRows.length > 0 ? tagRows : CURATED_TAGS;
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-12">
-      <header className="mb-8 max-w-2xl">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">
-          Post an idea
-        </h1>
-        <p className="mt-2 text-muted-foreground">
-          Keep it concrete and human. A good idea says what changes for people
-          if it exists — and what kind of help would move it forward.
-        </p>
-      </header>
-      <ProjectForm tags={tags} />
-    </main>
+    <PageShell>
+      <Container size="wide">
+        <PageHeader
+          eyebrow="Post an idea"
+          title="Share an idea worth building"
+          description="Keep it concrete and human. A good idea says what changes for people if it exists, and which kinds of help would move it forward."
+          breadcrumbs={[{ label: 'Ideas', href: '/' }, { label: 'Post an idea' }]}
+        />
+        <ProjectForm tags={tags} />
+      </Container>
+    </PageShell>
   );
 }

@@ -1,16 +1,23 @@
-import { Logo } from '@/components/logo';
+import { CardSkeleton, Skeleton } from '@/components/ui/skeleton';
+import { Container, PageShell } from '@/components/ui/layout';
 
+// Route-level fallback: a quiet skeleton of the usual page shape (header, then a grid of cards).
 export default function Loading() {
   return (
-    <main
-      className="flex min-h-[calc(100vh-4rem)] items-center justify-center"
-      aria-busy="true"
-      aria-live="polite"
-    >
-      <div className="flex flex-col items-center gap-3 text-muted-foreground">
-        <Logo className="size-8 animate-pulse text-primary" />
-        <span className="text-sm">Loading…</span>
-      </div>
-    </main>
+    <PageShell aria-busy="true" aria-live="polite">
+      <Container>
+        <span className="sr-only">Loading…</span>
+        <div className="mb-10 grid gap-3 border-b border-dashed border-input pb-6">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-9 w-2/3 max-w-md" />
+          <Skeleton className="h-4 w-full max-w-xl" />
+        </div>
+        <div className="grid-cards">
+          {Array.from({ length: 6 }, (_, i) => (
+            <CardSkeleton key={i} />
+          ))}
+        </div>
+      </Container>
+    </PageShell>
   );
 }

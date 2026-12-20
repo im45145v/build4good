@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { Check, Tag, X } from 'lucide-react';
 import { approveTag, rejectTag } from '@/lib/actions/projects';
-import { btnGhost, btnPrimary, Empty, PageHead } from '@/components/admin/ui';
+import { btnGhost, btnPrimary, Empty, PageHead, Row, Rows } from '@/components/admin/ui';
+import { Avatar } from '@/components/brand/avatar';
 import { requireAdminPage } from '../guard';
 
 export const metadata: Metadata = {
@@ -37,42 +38,43 @@ export default async function AdminTagsPage() {
   }
 
   return (
-    <div className="py-8">
-      <PageHead title="Tag requests">
+    <div>
+      <PageHead title="Tag requests" count={requests.length}>
         Approve a request to add it to the curated tag set. Rejected requests stay on record.
       </PageHead>
 
       {requests.length === 0 ? (
-        <Empty>No pending tag requests.</Empty>
+        <Empty>No pending tag requests. Members can ask for new tags when they post an idea.</Empty>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {requests.map((request) => (
-            <li key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/50 p-4">
-              <div className="flex items-center gap-3">
-                <span className="flex size-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
-                  <Tag aria-hidden="true" className="size-4" />
-                </span>
-                <div>
-                  <p className="font-medium">{request.label}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {request.requester?.name ?? request.requester?.handle ?? 'Someone'}
-                    {emails.get(request.user_id) ? ` · ${emails.get(request.user_id)}` : ''}
-                  </p>
+        <Rows>
+          {requests.map((request) => {
+            const who = request.requester?.name ?? request.requester?.handle ?? 'Someone';
+            return (
+              <Row key={request.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar seed={request.requester?.handle ?? who} name={who} size={36} />
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 font-semibold"><Tag aria-hidden className="size-4 text-ink-3" />{request.label}</p>
+                    <p className="t-caption truncate text-ink-3">
+                      Asked by {who}
+                      {emails.get(request.user_id) ? `, ${emails.get(request.user_id)}` : ''}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <form action={approveTag}>
-                  <input type="hidden" name="request_id" value={request.id} />
-                  <button type="submit" className={btnPrimary}><Check aria-hidden="true" className="size-3.5" />Approve</button>
-                </form>
-                <form action={rejectTag}>
-                  <input type="hidden" name="request_id" value={request.id} />
-                  <button type="submit" className={btnGhost}><X aria-hidden="true" className="size-3.5" />Reject</button>
-                </form>
-              </div>
-            </li>
-          ))}
-        </ul>
+                <div className="flex items-center gap-2">
+                  <form action={approveTag}>
+                    <input type="hidden" name="request_id" value={request.id} />
+                    <button type="submit" className={btnPrimary}><Check aria-hidden />Approve</button>
+                  </form>
+                  <form action={rejectTag}>
+                    <input type="hidden" name="request_id" value={request.id} />
+                    <button type="submit" className={btnGhost}><X aria-hidden />Reject</button>
+                  </form>
+                </div>
+              </Row>
+            );
+          })}
+        </Rows>
       )}
     </div>
   );

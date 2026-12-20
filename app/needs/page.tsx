@@ -1,10 +1,16 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { HandHelping, Search, Sparkles } from 'lucide-react';
+import { Search, Sparkles } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import NeedCard from '@/components/build/need-card';
-import { EmptyBlock, btnOutline, btnPrimary, fieldCls } from '@/components/build/ui';
-import { NEED_SIZES, SIZE_META, isNeedSize, isNeedStatus, sizeRange } from '@/lib/build/needs';
+import { Alert } from '@/components/ui/alert';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Checkbox, Input, Select } from '@/components/ui/input';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Container, PageShell } from '@/components/ui/layout';
+import { PageHeader } from '@/components/ui/page-header';
+import { Segmented } from '@/components/ui/segmented';
+import { NEED_SIZES, isNeedSize, isNeedStatus, sizeRange } from '@/lib/build/needs';
 import { decodeCursor, encodeCursor } from '@/lib/build/cursor';
 import { DISCIPLINES } from '@/lib/disciplines';
 import { NEED_COLS, loadDisciplineMaps, loadViewer, toNeed } from '@/lib/build/data';
@@ -102,87 +108,129 @@ export default async function NeedsPage({ searchParams }: { searchParams: Params
   };
   const filtered = !!(q || lensSlug || size || fits || status !== 'open');
 
+  const featuredId = userId ? needs.find((n) => n.need.status === 'open' && (n.need.fitsLens || n.need.fitsTime))?.need.id ?? null : null;
+  const ordered = featuredId ? [needs.find((n) => n.need.id === featuredId)!, ...needs.filter((n) => n.need.id !== featuredId)] : needs;
+
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:py-10">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Needs board</h1>
-        <p className="mt-1 max-w-prose text-muted-foreground">
-          Small, specific asks from ideas looking for your angle. Pick one that fits your lens and your time.
-        </p>
-      </header>
+    <PageShell>
+      <Container size="wide">
+        <PageHeader
+          eyebrow="Needs board"
+          title="Small asks, real impact"
+          description="Specific, bounded asks from ideas looking for your angle. Pick one that fits your lens and your time: an hour is plenty."
+          actions={
+            <Link href="/projects/new" className={buttonVariants({ variant: 'outline' })}>
+              Post an idea
+            </Link>
+          }
+          className="mb-6 sm:mb-6"
+        />
 
-      {!userId && (
-        <p className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-muted/60 p-3 text-sm">
-          <span>You are browsing read-only. Sign in to offer help and see what fits you.</span>
-          <Link href="/login?next=/needs" className={btnPrimary}>
-            Sign in
-          </Link>
-        </p>
-      )}
-
-      <form method="get" action="/needs" className="mt-6 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto_auto]" role="search" aria-label="Filter needs">
-        <label className="sr-only" htmlFor="n-q">Search needs</label>
-        <input id="n-q" name="q" defaultValue={q} placeholder="Search needs" className={fieldCls} />
-        <label className="sr-only" htmlFor="n-lens">Lens</label>
-        <select id="n-lens" name="lens" defaultValue={lensSlug} className={fieldCls}>
-          <option value="">All lenses</option>
-          {DISCIPLINES.map((d) => (
-            <option key={d.slug} value={d.slug}>{d.short}</option>
-          ))}
-        </select>
-        <label className="sr-only" htmlFor="n-size">Size</label>
-        <select id="n-size" name="size" defaultValue={size} className={fieldCls}>
-          <option value="">Any size</option>
-          {NEED_SIZES.map((s) => (
-            <option key={s} value={s}>{s}: {SIZE_META[s].estimate}</option>
-          ))}
-        </select>
-        <label className="sr-only" htmlFor="n-status">Status</label>
-        <select id="n-status" name="status" defaultValue={status} className={fieldCls}>
-          <option value="open">Open</option>
-          <option value="filled">Filled</option>
-          <option value="closed">Closed</option>
-          <option value="all">Everything</option>
-        </select>
-        <button type="submit" className={btnOutline}>
-          <Search aria-hidden className="size-4" />
-          Apply
-        </button>
-        {userId && (
-          <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm sm:col-span-5">
-            <input type="checkbox" name="fits" value="1" defaultChecked={fits} className="size-4 accent-[var(--primary)]" />
-            <Sparkles aria-hidden className="size-4 text-primary" />
-            Only needs that fit me
-          </label>
+        {!userId && (
+          <Alert
+            kind="info"
+            title="You are browsing read-only"
+            className="mb-5"
+            action={
+              <Link href="/login?next=/needs" className={buttonVariants({ size: 'sm' })}>
+                Sign in
+              </Link>
+            }
+          >
+            Sign in to offer help and see which needs fit you.
+          </Alert>
         )}
-      </form>
 
-      <p className="sr-only" role="status" aria-live="polite">
-        {needs.length} {needs.length === 1 ? 'need' : 'needs'} shown
-      </p>
+        <form
+          method="get"
+          action="/needs"
+          role="search"
+          aria-label="Filter needs"
+          className="z-20 lg:sticky lg:top-16 -mx-2 mb-6 grid gap-3 rounded-xl border border-border bg-background/90 p-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:mx-0 lg:grid-cols-[minmax(0,1fr)_11rem_auto_auto]"
+        >
+          <div className="relative">
+            <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
+            <label className="sr-only" htmlFor="n-q">Search needs</label>
+            <Input id="n-q" name="q" defaultValue={q} placeholder="Search needs" className="pl-9" />
+          </div>
+          <div>
+            <label className="sr-only" htmlFor="n-lens">Lens</label>
+            <Select id="n-lens" name="lens" defaultValue={lensSlug}>
+              <option value="">All lenses</option>
+              {DISCIPLINES.map((d) => (
+                <option key={d.slug} value={d.slug}>{d.short}</option>
+              ))}
+            </Select>
+          </div>
+          <div className="flex gap-2 overflow-x-auto">
+            <Segmented
+              label="Size"
+              name="size"
+              size="sm"
+              defaultValue={size}
+              options={[{ value: '', label: 'Any size' }, ...NEED_SIZES.map((s) => ({ value: s, label: s }))]}
+              className="self-center"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="max-w-full overflow-x-auto">
+              <Segmented
+                label="Status"
+                name="status"
+                size="sm"
+                defaultValue={status}
+                options={[
+                  { value: 'open', label: 'Open' },
+                  { value: 'filled', label: 'Filled' },
+                  { value: 'closed', label: 'Closed' },
+                  { value: 'all', label: 'All' },
+                ]}
+              />
+            </div>
+            <Button type="submit" variant="primary" leadingIcon={<Search />}>
+              Apply
+            </Button>
+          </div>
+          {userId && (
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium lg:col-span-4">
+              <Checkbox name="fits" value="1" defaultChecked={fits} />
+              <Sparkles aria-hidden className="size-4 text-primary" />
+              Only needs that fit me
+            </label>
+          )}
+        </form>
 
-      <div className="mt-6">
+        <p className="sr-only" role="status" aria-live="polite">
+          {needs.length} {needs.length === 1 ? 'need' : 'needs'} shown
+        </p>
+
         {needs.length === 0 ? (
-          <EmptyBlock icon={<HandHelping className="size-5" />} title={filtered ? 'No needs match those filters.' : 'No open needs right now.'}>
-            {fits ? (
-              <>Add skills to your profile so we can match you, or clear the filter.</>
-            ) : filtered ? (
-              <Link href="/needs" className="text-primary hover:underline">Clear filters</Link>
-            ) : (
-              <>Check back soon, or <Link href="/" className="text-primary hover:underline">browse ideas</Link> and start a thread.</>
-            )}
-          </EmptyBlock>
+          <EmptyState
+            art={filtered ? 'no-results' : 'needs'}
+            title={filtered ? 'No needs match those filters' : 'No open needs right now'}
+            description={
+              fits ? 'Add skills to your profile so we can match you, or clear the filter.' : filtered ? 'Try fewer filters, or a different lens.' : 'Check back soon, or browse ideas and start a thread.'
+            }
+            action={
+              filtered ? (
+                <Link href="/needs" className={buttonVariants({ variant: 'outline' })}>Clear filters</Link>
+              ) : (
+                <Link href="/" className={buttonVariants({ variant: 'outline' })}>Browse ideas</Link>
+              )
+            }
+          />
         ) : (
-          <ul className="space-y-3">
-            {needs.map(({ need, project }) => (
-              <li key={need.id}>
+          <ul className="stagger grid gap-4 lg:grid-cols-2">
+            {ordered.map(({ need, project }) => (
+              <li key={need.id} className={need.id === featuredId ? 'lg:col-span-2' : undefined}>
                 <NeedCard
                   need={need}
+                  featured={need.id === featuredId}
                   projectSlug={project?.slug ?? ''}
                   project={project ? { title: project.title, href: `/projects/${project.slug}?tab=needs` } : undefined}
                 >
                   {project && (
-                    <Link href={`/projects/${project.slug}?tab=needs`} className={need.status === 'open' ? btnPrimary : btnOutline}>
+                    <Link href={`/projects/${project.slug}?tab=needs`} className={buttonVariants({ variant: need.status === 'open' ? 'primary' : 'outline' })}>
                       {need.status === 'open' ? (userId ? 'View and help' : 'View') : 'View idea'}
                     </Link>
                   )}
@@ -191,15 +239,15 @@ export default async function NeedsPage({ searchParams }: { searchParams: Params
             ))}
           </ul>
         )}
-      </div>
 
-      {hasMore && last && (
-        <nav className="mt-6 flex justify-center" aria-label="Pagination">
-          <Link href={hrefFor({ cursor: encodeCursor(last.created_at, last.id) })} className={btnOutline} rel="next">
-            Show more needs
-          </Link>
-        </nav>
-      )}
-    </div>
+        {hasMore && last && (
+          <nav className="mt-8 flex justify-center" aria-label="Pagination">
+            <Link href={hrefFor({ cursor: encodeCursor(last.created_at, last.id) })} className={buttonVariants({ variant: 'outline' })} rel="next">
+              Show more needs
+            </Link>
+          </nav>
+        )}
+      </Container>
+    </PageShell>
   );
 }

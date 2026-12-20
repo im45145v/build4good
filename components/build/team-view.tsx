@@ -1,6 +1,8 @@
 import Link from 'next/link';
-import { Crown, Info, UserPlus } from 'lucide-react';
-import LensChip from '@/components/build/lens-chip';
+import { Crown, Sparkles } from 'lucide-react';
+import { LensGlyph } from '@/components/brand/lens-motifs';
+import { LensIcon, lensStyle } from '@/components/brand/lens-icons';
+import { Alert } from '@/components/ui/alert';
 import { Avatar, PersonLink } from '@/components/build/person';
 import { RemoveMemberButton, StepBackButton } from '@/components/build/member-actions';
 import ClaimDialog from '@/components/build/claim-dialog';
@@ -45,21 +47,26 @@ export default function TeamView({
   const loginHref = `/login?next=${encodeURIComponent(`/projects/${projectSlug}?tab=team`)}`;
 
   const renderMember = (m: (typeof flat)[number]) => (
-    <li key={m.userId} className="flex flex-wrap items-center gap-3 py-3">
-      <Avatar person={m.person} size={36} />
-      <div className="min-w-0 flex-1 leading-tight">
-        <p className="flex flex-wrap items-center gap-1.5 text-sm">
+    <li key={m.userId} className="flex items-center gap-3 rounded-lg bg-card p-3 ring-1 ring-border">
+      <Avatar person={m.person} size={44} lens={m.disciplineSlug} />
+      <div className="min-w-0 flex-1 leading-snug">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
           <PersonLink person={m.person} />
           {m.isProposer && (
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-full bg-marker-soft px-1.5 py-0.5 text-[0.7rem] font-semibold text-foreground">
               <Crown aria-hidden className="size-3" />
               Proposer
             </span>
           )}
         </p>
-        <p className="text-xs text-muted-foreground">
-          {m.roleLabel}
-          {m.contributions > 0 && ` · ${m.contributions} ${m.contributions === 1 ? 'contribution' : 'contributions'}`}
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-2">
+          <span className="rounded-full border border-input bg-sunken px-2 py-px font-medium">{m.roleLabel}</span>
+          {m.contributions > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <Sparkles aria-hidden className="size-3 text-marker-foreground" />
+              <span className="t-num">{m.contributions}</span> {m.contributions === 1 ? 'contribution' : 'contributions'}
+            </span>
+          )}
         </p>
       </div>
       {userId === m.userId && !m.isProposer && <StepBackButton projectId={projectId} />}
@@ -70,58 +77,57 @@ export default function TeamView({
   );
 
   return (
-    <div className="space-y-8">
-      <section aria-labelledby="team-h" className="space-y-4">
-        <SectionTitle count={members.length}>
+    <div className="space-y-10">
+      <section aria-labelledby="team-h" className="space-y-5">
+        <SectionTitle count={members.length} hint="People are grouped by the lens they bring. Every angle counts.">
           <span id="team-h">Team</span>
         </SectionTitle>
 
         {members.length === 0 ? (
-          <EmptyBlock icon={<UserPlus className="size-5" />} title="No team yet.">
+          <EmptyBlock art="people" title="No team yet.">
             Open a need and the right people can raise their hand.
           </EmptyBlock>
         ) : (
           <>
-            <div className="space-y-5">
+            <div className="grid items-start gap-4 md:grid-cols-2">
               {groups.map((g) => (
-                <div key={g.slug}>
-                  <h3 className="flex items-center gap-2 text-sm font-medium">
-                    <LensChip slug={g.slug} label={getDiscipline(g.slug).label} />
-                  </h3>
-                  <ul className="mt-1 divide-y divide-border/60">{g.members.map(renderMember)}</ul>
+                <div key={g.slug} style={lensStyle(g.slug)} className="overflow-hidden rounded-xl border border-border bg-sunken/70">
+                  <div className="flex items-center gap-2.5 border-b border-dashed border-input bg-[hsl(var(--lens-h)_70%_96%)] px-4 py-2.5 dark:bg-[hsl(var(--lens-h)_30%_14%)]">
+                    <LensGlyph slug={g.slug} size={28} />
+                    <h3 className="t-h4 flex-1">{getDiscipline(g.slug).label}</h3>
+                    <span className="t-num text-xs text-ink-2">{g.members.length}</span>
+                  </div>
+                  <ul className="grid gap-2.5 p-3">{g.members.map(renderMember)}</ul>
                 </div>
               ))}
             </div>
             {contributors.length > 0 && (
-              <div>
-                <h3 className="text-sm font-medium">Contributors</h3>
-                <ul className="mt-1 divide-y divide-border/60">{contributors.map(renderMember)}</ul>
+              <div className="grid gap-2">
+                <h3 className="t-h4">Contributors</h3>
+                <ul className="grid gap-2.5 sm:grid-cols-2">{contributors.map(renderMember)}</ul>
               </div>
             )}
-            <p className="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
-              <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-              <span>
-                Teams stay small on purpose: up to {CORE_TEAM_CAP} core members, then contributors.
-                {members.length > CORE_TEAM_CAP
-                  ? ` This idea has ${members.length - CORE_TEAM_CAP} ${members.length - CORE_TEAM_CAP === 1 ? 'contributor' : 'contributors'} beyond the core.`
-                  : ` ${CORE_TEAM_CAP - members.length > 0 ? `${CORE_TEAM_CAP - members.length} core ${CORE_TEAM_CAP - members.length === 1 ? 'place is' : 'places are'} still free.` : 'The core team is full.'}`}
-                {isMember && !isProposer ? ' You can step back any time, no questions.' : ''}
-              </span>
-            </p>
+            <Alert kind="info" className="py-2.5">
+              Teams stay small on purpose: up to {CORE_TEAM_CAP} core members, then contributors.
+              {members.length > CORE_TEAM_CAP
+                ? ` This idea has ${members.length - CORE_TEAM_CAP} ${members.length - CORE_TEAM_CAP === 1 ? 'contributor' : 'contributors'} beyond the core.`
+                : ` ${CORE_TEAM_CAP - members.length > 0 ? `${CORE_TEAM_CAP - members.length} core ${CORE_TEAM_CAP - members.length === 1 ? 'place is' : 'places are'} still free.` : 'The core team is full.'}`}
+              {isMember && !isProposer ? ' You can step back any time, no questions.' : ''}
+            </Alert>
           </>
         )}
         {canManage && <GrantEditor projectId={projectId} />}
       </section>
 
-      <section aria-labelledby="roles-h" className="space-y-3">
-        <SectionTitle count={openNeeds.length}>
+      <section aria-labelledby="roles-h" className="space-y-4">
+        <SectionTitle count={openNeeds.length} hint="Empty chairs at the table. Take one if it fits.">
           <span id="roles-h">Open roles</span>
         </SectionTitle>
         {openNeeds.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-input p-4 text-sm text-ink-2">
             No open roles.{' '}
             {canManage ? (
-              <Link href={`/projects/${projectSlug}?tab=needs`} className="text-primary hover:underline">
+              <Link href={`/projects/${projectSlug}?tab=needs`} className="font-semibold text-primary hover:underline">
                 Add a need
               </Link>
             ) : (
@@ -129,17 +135,32 @@ export default function TeamView({
             )}
           </p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="grid gap-3 sm:grid-cols-2">
             {openNeeds.map((n) => {
               const size = needSize(n);
               return (
-                <li key={n.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border/70 p-3">
-                  <LensChip slug={n.disciplineSlug} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">{n.title}</p>
-                    {size && <p className="text-xs text-muted-foreground">{SIZE_META[size].estimate}</p>}
+                <li
+                  key={n.id}
+                  style={lensStyle(n.disciplineSlug)}
+                  className="flex flex-col items-start gap-3 rounded-xl border-2 border-dashed border-[hsl(var(--lens-h)_45%_60%/0.6)] bg-card/60 p-4"
+                >
+                  <div className="flex w-full items-center gap-2.5">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[hsl(var(--lens-h)_45%_55%/0.7)] text-[hsl(var(--lens-h)_55%_35%)] dark:text-[hsl(var(--lens-h)_70%_80%)]">
+                      <LensIcon slug={n.disciplineSlug} className="size-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="t-caption">{getDiscipline(n.disciplineSlug).short} wanted</p>
+                      <p className="text-sm font-semibold leading-snug">{n.title}</p>
+                    </div>
                   </div>
-                  <ClaimDialog need={n} projectId={projectId} userId={userId} isMember={isMember} loginHref={loginHref} />
+                  {size && (
+                    <p className="t-caption">
+                      <span className="font-semibold text-foreground">{size}</span> · {SIZE_META[size].estimate}
+                    </p>
+                  )}
+                  <div className="mt-auto flex flex-wrap items-center gap-2">
+                    <ClaimDialog need={n} projectId={projectId} userId={userId} isMember={isMember} loginHref={loginHref} />
+                  </div>
                 </li>
               );
             })}

@@ -65,6 +65,7 @@ function Switch({ className, ...props }: Omit<React.ComponentProps<"input">, "ty
 function Field({
   label,
   htmlFor,
+  id,
   hint,
   error,
   required,
@@ -73,6 +74,8 @@ function Field({
 }: {
   label: string
   htmlFor: string
+  /** Optional id for the wrapper (anchor / aria-labelledby). */
+  id?: string
   hint?: React.ReactNode
   error?: React.ReactNode
   required?: boolean
@@ -80,7 +83,7 @@ function Field({
   children: React.ReactNode
 }) {
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    <div id={id} className={cn("grid gap-1.5", className)}>
       <label htmlFor={htmlFor} className="text-sm font-semibold text-foreground">
         {label}
         {required && <span aria-hidden className="ml-0.5 text-destructive">*</span>}

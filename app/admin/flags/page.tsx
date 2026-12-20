@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Check, EyeOff, Eye, Flag, ShieldAlert, X } from 'lucide-react';
+import { Check, EyeOff, Eye, ExternalLink, Flag, ShieldAlert, X } from 'lucide-react';
 import { moderateItem, resolveItemFlags } from '@/lib/actions/moderation';
 import { hideAndResolve } from '@/components/admin/actions';
 import { FLAG_CATEGORY_LABELS } from '@/lib/people/moderation';
 import { loadPreviews } from '@/lib/people/admin-data';
-import { btnDanger, btnGhost, btnPrimary, Card, Empty, fieldCls, PageHead, When } from '@/components/admin/ui';
+import { btnDanger, btnGhost, btnPrimary, Card, Empty, fieldCls, PageHead, TypePill, When } from '@/components/admin/ui';
+import ConfirmSubmit from '@/components/admin/confirm-submit';
+import { Avatar } from '@/components/brand/avatar';
+import { Chip } from '@/components/ui/chip';
 import { requireStaffPage } from '../guard';
 
 export const metadata: Metadata = { title: 'Reports — build4good' };
@@ -56,103 +59,126 @@ export default async function AdminFlagsPage() {
   });
 
   return (
-    <div className="py-8">
-      <PageHead title="Reports">
-        {queue.length} {queue.length === 1 ? 'item has' : 'items have'} open reports. Items held automatically after
-        several reports come first. Everything here can be reversed.
+    <div>
+      <PageHead title="Reports" count={queue.length}>
+        {queue.length === 0
+          ? 'Reported ideas, replies and members land here.'
+          : 'Items held automatically after several reports come first. Everything here can be reversed.'}
       </PageHead>
 
       {sorted.length === 0 ? (
-        <Empty>Inbox zero. Nothing to review.</Empty>
+        <Empty>Nothing to review right now. New reports from members will appear here.</Empty>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="stagger grid gap-4">
           {sorted.map((q) => {
             const key = `${q.item_type}:${q.item_id}`;
             const p = previews.get(key);
             const itemFlags = flags.filter((f) => f.item_type === q.item_type && f.item_id === q.item_id).slice(0, 5);
             const isHeld = held.has(key) || p?.hidden;
             return (
-              <Card key={key}>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-destructive">
-                    <Flag aria-hidden="true" className="size-3" />
-                    {q.item_type}
-                  </span>
+              <Card key={key} className={isHeld ? 'border-warning/40' : undefined}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <TypePill type={q.item_type} />
                   {isHeld && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-800 dark:text-amber-300">
-                      <ShieldAlert aria-hidden="true" className="size-3" />
+                    <Chip tone="warning" icon={<ShieldAlert aria-hidden />}>
                       Held for review
-                    </span>
+                    </Chip>
                   )}
-                  <span className="rounded-full border border-border/70 px-2 py-0.5">
-                    {q.open_flags} {q.open_flags === 1 ? 'report' : 'reports'} from {q.reporters} {q.reporters === 1 ? 'person' : 'people'}
-                  </span>
+                  <Chip tone="danger" icon={<Flag aria-hidden />}>
+                    <span className="t-num">{q.open_flags}</span> {q.open_flags === 1 ? 'report' : 'reports'} from{' '}
+                    <span className="t-num">{q.reporters}</span> {q.reporters === 1 ? 'person' : 'people'}
+                  </Chip>
                   {(q.categories ?? []).map((c) => (
-                    <span key={c} className="rounded-full border border-border/70 px-2 py-0.5">{FLAG_CATEGORY_LABELS[c] ?? c}</span>
+                    <Chip key={c}>{FLAG_CATEGORY_LABELS[c] ?? c}</Chip>
                   ))}
-                  <span>last <When iso={q.last_reported_at} /></span>
+                  <span className="t-caption ml-auto text-ink-3">
+                    Last report <When iso={q.last_reported_at} />
+                  </span>
                 </div>
 
-                <div className="mt-3 rounded-xl bg-muted/50 p-3 text-sm">
-                  {p ? (
-                    <>
-                      <p className="font-medium">{p.title}{p.context ? <span className="font-normal text-muted-foreground"> · {p.context}</span> : null}</p>
-                      {p.excerpt && <p className="mt-1 line-clamp-4 text-muted-foreground">{p.excerpt}</p>}
-                      {p.hiddenReason && <p className="mt-1 text-xs text-muted-foreground">Hidden: {p.hiddenReason}</p>}
-                      {p.href && <Link href={p.href} className="mt-2 inline-block text-xs text-primary hover:underline">Open in context</Link>}
-                    </>
-                  ) : (
-                    <p className="text-muted-foreground">This item is not visible to you (or no longer exists).</p>
-                  )}
+                <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+                  <div className="rounded-lg border-l-[3px] border-l-primary/50 bg-sunken p-3.5 text-sm">
+                    {p ? (
+                      <>
+                        <p className="font-semibold">{p.title}</p>
+                        {p.context && <p className="t-caption text-ink-3">in {p.context}</p>}
+                        {p.excerpt && <p className="mt-2 line-clamp-5 leading-relaxed text-ink-2">{p.excerpt}</p>}
+                        {p.hiddenReason && <p className="t-caption mt-2 text-ink-3">Hidden: {p.hiddenReason}</p>}
+                        {p.href && (
+                          <Link href={p.href} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+                            Open in context <ExternalLink aria-hidden className="size-3" />
+                          </Link>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-ink-2">This item is not visible to you, or no longer exists.</p>
+                    )}
+                  </div>
+
+                  <div className="grid content-start gap-2.5">
+                    <p className="t-caption font-semibold text-ink-2">What reporters said</p>
+                    <ul className="grid gap-2.5">
+                      {itemFlags.map((f, i) => {
+                        const who = f.reporter?.name ?? f.reporter?.handle ?? 'Someone';
+                        return (
+                          <li key={i} className="flex gap-2.5 text-sm">
+                            <Avatar seed={f.reporter?.handle ?? who} name={who} size={24} className="mt-0.5" />
+                            <div className="min-w-0">
+                              <p className="leading-snug">{f.reason}</p>
+                              <p className="t-caption text-ink-3">{who}</p>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 </div>
 
-                <ul className="mt-3 space-y-1.5 text-sm">
-                  {itemFlags.map((f, i) => (
-                    <li key={i} className="border-l-2 border-destructive/40 pl-3">
-                      {f.reason}
-                      <span className="ml-2 text-xs text-muted-foreground">
-                        {f.reporter?.name ?? f.reporter?.handle ?? 'Someone'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-4 flex flex-wrap items-end gap-3">
+                <div className="mt-5 flex flex-wrap items-end gap-x-3 gap-y-3 border-t border-dashed border-input pt-4">
                   {q.item_type !== 'user' && (
-                    <form action={hideAndResolve} className="flex flex-wrap items-end gap-2">
+                    <form action={hideAndResolve} className="flex min-w-0 flex-1 basis-72 flex-wrap items-center gap-2">
                       <input type="hidden" name="item_type" value={q.item_type} />
                       <input type="hidden" name="item_id" value={q.item_id} />
                       <label className="sr-only" htmlFor={`reason-${key}`}>Reason for hiding</label>
-                      <input id={`reason-${key}`} name="reason" required minLength={3} maxLength={300} placeholder="Reason, shown to the author" className={`${fieldCls} w-56`} />
-                      <button type="submit" className={btnDanger}><EyeOff aria-hidden="true" className="size-3.5" />Hide and close</button>
+                      <input id={`reason-${key}`} name="reason" required minLength={3} maxLength={300} placeholder="Reason, shown to the author" className={`${fieldCls} min-w-48 flex-1`} />
+                      <ConfirmSubmit
+                        triggerClassName={btnDanger}
+                        label="Hide and close"
+                        icon={<EyeOff aria-hidden />}
+                        title="Hide this item?"
+                        description="It disappears for everyone except staff, the author sees your reason, and all open reports on it are closed as actioned. You can restore it later from Hidden."
+                        confirmLabel="Hide it"
+                      />
                     </form>
                   )}
-                  {q.item_type !== 'user' && isHeld && (
-                    <form action={async (fd) => { 'use server'; await moderateItem(fd); await resolveItemFlags(fd); }}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {q.item_type !== 'user' && isHeld && (
+                      <form action={async (fd) => { 'use server'; await moderateItem(fd); await resolveItemFlags(fd); }}>
+                        <input type="hidden" name="item_type" value={q.item_type} />
+                        <input type="hidden" name="item_id" value={q.item_id} />
+                        <input type="hidden" name="hide" value="false" />
+                        <input type="hidden" name="resolution" value="dismissed" />
+                        <button type="submit" className={btnGhost}><Eye aria-hidden />Restore and dismiss</button>
+                      </form>
+                    )}
+                    {q.item_type === 'user' && p?.context && (
+                      <Link href={`/admin/users?q=${encodeURIComponent(p.context.replace(/^@/, ''))}`} className={btnPrimary}>
+                        Review member
+                      </Link>
+                    )}
+                    <form action={resolveItemFlags}>
                       <input type="hidden" name="item_type" value={q.item_type} />
                       <input type="hidden" name="item_id" value={q.item_id} />
-                      <input type="hidden" name="hide" value="false" />
-                      <input type="hidden" name="resolution" value="dismissed" />
-                      <button type="submit" className={btnGhost}><Eye aria-hidden="true" className="size-3.5" />Restore and dismiss</button>
+                      <input type="hidden" name="resolution" value="actioned" />
+                      <button type="submit" className={btnGhost}><Check aria-hidden />Mark actioned</button>
                     </form>
-                  )}
-                  {q.item_type === 'user' && p?.context && (
-                    <Link href={`/admin/users?q=${encodeURIComponent(p.context.replace(/^@/, ''))}`} className={btnPrimary}>
-                      Review member
-                    </Link>
-                  )}
-                  <form action={resolveItemFlags}>
-                    <input type="hidden" name="item_type" value={q.item_type} />
-                    <input type="hidden" name="item_id" value={q.item_id} />
-                    <input type="hidden" name="resolution" value="actioned" />
-                    <button type="submit" className={q.item_type === 'user' ? btnGhost : btnPrimary}><Check aria-hidden="true" className="size-3.5" />Mark actioned</button>
-                  </form>
-                  <form action={resolveItemFlags}>
-                    <input type="hidden" name="item_type" value={q.item_type} />
-                    <input type="hidden" name="item_id" value={q.item_id} />
-                    <input type="hidden" name="resolution" value="dismissed" />
-                    <button type="submit" className={btnGhost}><X aria-hidden="true" className="size-3.5" />Dismiss</button>
-                  </form>
+                    <form action={resolveItemFlags}>
+                      <input type="hidden" name="item_type" value={q.item_type} />
+                      <input type="hidden" name="item_id" value={q.item_id} />
+                      <input type="hidden" name="resolution" value="dismissed" />
+                      <button type="submit" className={btnGhost}><X aria-hidden />Dismiss</button>
+                    </form>
+                  </div>
                 </div>
               </Card>
             );

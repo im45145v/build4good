@@ -103,6 +103,7 @@ async function anomalies(page, route, persona) {
     if (slugM) {
       const p = projects.find((x) => x.slug === slugM[1]);
       const tab = u.searchParams.get('tab') || 'discussion';
+      if (p && p.hidden && persona !== 'admin') return out; // hidden ideas render the not-found page
       if (p && tab === 'discussion' && p.thread_count > 0 && !p.hidden && persona !== 'x') {
         const n = await page.locator(`a[href^="/projects/${p.slug}/t/"]`).count();
         if (n === 0) out.push(`project has thread_count=${p.thread_count} in DB but page shows 0 thread links`);
@@ -189,6 +190,7 @@ for (const persona of personas) {
         rec.textLen = text.length;
         const m = text.match(BOUNDARY); if (m && !(rec.status === 404 && /couldn.t be found/i.test(m[0]))) rec.boundary = m[0];
         rec.anomalies = await anomalies(page, route, persona);
+        if (rec.status === 200 && /not found/i.test(rec.title || '')) rec.anomalies.push(`soft 404: HTTP 200 for a "${rec.title}" page (loading.tsx streams the response before notFound() runs)`);
       }
     } catch (e) { rec.navError = String(e.message || e).split('\n')[0]; }
     await sleep(120);

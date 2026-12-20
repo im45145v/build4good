@@ -3,6 +3,7 @@
 import { useActionState, useState } from 'react';
 import { Megaphone } from 'lucide-react';
 import { Field, FormMessage, btnPrimary, fieldCls } from '@/components/build/ui';
+import { Alert } from '@/components/ui/alert';
 import { postUpdate } from '@/lib/actions/build';
 import type { ActionState } from '@/lib/build/server-types';
 import { UPDATE_KINDS } from '@/lib/build/updates';
@@ -24,13 +25,17 @@ export default function UpdateComposer({ projectId, nudge }: { projectId: string
   }
 
   return (
-    <form key={resetKey} action={action} className="space-y-3 rounded-2xl border border-border/70 p-4 sm:p-5">
+    <form key={resetKey} action={action} className="grid gap-4 rounded-xl border border-border bg-raised p-4 shadow-sm sm:p-5">
       <input type="hidden" name="project_id" value={projectId} />
-      <h3 className="flex items-center gap-2 font-semibold">
-        <Megaphone aria-hidden className="size-4" />
+      <h3 className="t-h3 flex items-center gap-2">
+        <Megaphone aria-hidden className="size-5 text-primary" />
         Post an update
       </h3>
-      {nudge && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{nudge}</p>}
+      {nudge && (
+        <Alert kind="info" title="Time for a weekly note?">
+          {nudge}
+        </Alert>
+      )}
       <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
         <Field id="upd-title" label="Headline">
           <input id="upd-title" name="title" required minLength={3} maxLength={140} placeholder="Prototype is ready for testing" className={fieldCls} />
@@ -45,7 +50,7 @@ export default function UpdateComposer({ projectId, nudge }: { projectId: string
           </select>
         </Field>
       </div>
-      <Field id="upd-body" label="Details" hint="Short is fine. **bold**, *italic*, lists and links work. Three lines is a good update.">
+      <Field id="upd-body" label="Details" hint={<>Short is fine. **bold**, *italic*, lists and links work. <span className="t-num">{body.length}</span> / 5000</>}>
         <textarea id="upd-body" name="body" required rows={5} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} className={fieldCls} />
       </Field>
       <FormMessage error={state.error} message={state.message} />
@@ -54,7 +59,7 @@ export default function UpdateComposer({ projectId, nudge }: { projectId: string
           {pending ? 'Posting…' : 'Post update'}
         </button>
         {body === '' && (
-          <button type="button" onClick={() => setBody(TEMPLATE)} className="min-h-10 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <button type="button" onClick={() => setBody(TEMPLATE)} className="min-h-10 rounded-lg px-3 text-sm font-medium text-ink-2 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/45">
             Use the 3-line template
           </button>
         )}

@@ -1,4 +1,5 @@
 import { Crown, PenLine, Wrench } from 'lucide-react';
+import { Avatar } from '@/components/brand/avatar';
 import GrantEditor from '@/components/project/grant-editor';
 
 export type TeamMember = {
@@ -15,39 +16,6 @@ export type TeamRole = {
 
 function displayName(m: TeamMember) {
   return m.name ?? m.github_username ?? 'Someone';
-}
-
-function Avatar({ member }: { member: TeamMember }) {
-  const name = displayName(member);
-  const initials = name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-  if (member.avatar_url) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={member.avatar_url}
-        alt=""
-        width={28}
-        height={28}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        className="size-7 rounded-full bg-muted object-cover"
-      />
-    );
-  }
-  return (
-    <span
-      aria-hidden
-      className="flex size-7 items-center justify-center rounded-full bg-secondary text-[10px] font-semibold text-secondary-foreground"
-    >
-      {initials || '?'}
-    </span>
-  );
 }
 
 export default function Team({
@@ -78,17 +46,15 @@ export default function Team({
   if (rows.length === 0 && !canManage) return null;
 
   return (
-    <div className="mt-6 border-t border-border/70 pt-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        Team
-      </p>
+    <div className="mt-6 border-t border-dashed border-input pt-4">
+      <h3 className="t-h4">Team</h3>
       <ul className="mt-2 space-y-2">
         {rows.map(({ member, label, icon: Icon }) => (
           <li key={member.id + label} className="flex items-center gap-2.5">
-            <Avatar member={member} />
+            <Avatar seed={member.id} name={displayName(member)} src={member.avatar_url} size={32} />
             <div className="min-w-0 leading-tight">
               <p className="truncate text-sm">{displayName(member)}</p>
-              <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <p className="flex items-center gap-1 text-[0.7rem] text-ink-2">
                 <Icon className="size-3" />
                 {label}
               </p>

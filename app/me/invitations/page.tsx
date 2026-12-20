@@ -3,6 +3,12 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { respondToInvitation } from '@/lib/actions/lifecycle';
+import { Avatar } from '@/components/brand/avatar';
+import { Container, PageShell } from '@/components/ui/layout';
+import { PageHeader } from '@/components/ui/page-header';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Check, X } from 'lucide-react';
 
 export const metadata: Metadata = { title: 'Invitations — build4good', robots: { index: false } };
 
@@ -50,42 +56,55 @@ export default async function InvitationsPage() {
   const rows = (data ?? []) as unknown as Row[];
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-10">
-      <h1 className="text-2xl font-semibold tracking-tight">Invitations</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Nobody is added to a team or given a role without saying yes. Invitations expire after 30 days.
-      </p>
-      {rows.length === 0 ? (
-        <p className="mt-8 text-sm text-muted-foreground">No pending invitations.</p>
-      ) : (
-        <ul className="mt-6 space-y-3">
-          {rows.map((r) => (
-            <li key={r.id} className="rounded-xl border border-border/70 p-4">
-              <p className="text-sm">
-                <span className="font-medium">{r.inviter?.name ?? r.inviter?.handle ?? 'A maintainer'}</span> invited you to{' '}
-                {KIND_TEXT[r.kind] ?? 'join'}{' '}
-                {r.project ? (
-                  <>
-                    on <Link href={`/projects/${r.project.slug}`} className="underline underline-offset-2">{r.project.title}</Link>
-                  </>
-                ) : null}
-                .
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">Role shown on your profile: {r.role_label}</p>
-              <div className="mt-3 flex gap-2">
-                <form action={accept}>
-                  <input type="hidden" name="id" value={r.id} />
-                  <button type="submit" className="h-8 rounded-lg bg-primary px-3 text-xs text-primary-foreground">Accept</button>
-                </form>
-                <form action={decline}>
-                  <input type="hidden" name="id" value={r.id} />
-                  <button type="submit" className="h-8 rounded-lg border border-border/70 px-3 text-xs hover:bg-muted">Decline</button>
-                </form>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+    <PageShell>
+      <Container size="reading">
+        <PageHeader
+          eyebrow="Teams"
+          title="Invitations"
+          description="Nobody is added to a team or given a role without saying yes. Invitations expire after 30 days."
+        />
+        {rows.length === 0 ? (
+          <EmptyState
+            art="people"
+            title="No pending invitations"
+            description="When a maintainer invites you to a team or a role, you will see it here and can say yes or no."
+            action={<Link href="/projects" className="text-sm font-semibold text-primary hover:underline">Find an idea to join</Link>}
+          />
+        ) : (
+          <ul className="stagger grid gap-4">
+            {rows.map((r) => {
+              const who = r.inviter?.name ?? r.inviter?.handle ?? 'A maintainer';
+              return (
+                <li key={r.id} className="grid gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:grid-cols-[auto_1fr_auto] sm:items-center">
+                  <Avatar seed={r.inviter?.handle ?? who} name={who} size={48} />
+                  <div className="min-w-0 text-sm">
+                    <p className="leading-snug">
+                      <span className="font-semibold">{who}</span> invited you to {KIND_TEXT[r.kind] ?? 'join'}
+                      {r.project && (
+                        <>
+                          {' '}on <Link href={`/projects/${r.project.slug}`} className="font-semibold underline underline-offset-2 hover:text-primary">{r.project.title}</Link>
+                        </>
+                      )}
+                      .
+                    </p>
+                    <p className="t-caption mt-1">Role shown on your profile: {r.role_label}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <form action={accept}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <Button type="submit" leadingIcon={<Check />}>Accept</Button>
+                    </form>
+                    <form action={decline}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <Button type="submit" variant="outline" leadingIcon={<X />}>Decline</Button>
+                    </form>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Container>
+    </PageShell>
   );
 }

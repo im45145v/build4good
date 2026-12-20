@@ -1,18 +1,14 @@
 import Link from 'next/link';
+import { Tag } from '@/components/ui/chip';
 
-export default function TagBadge({
-  slug,
-  label,
-}: {
-  slug: string;
-  label: string;
-}) {
+/** Topic tag as a link to the filtered idea list. */
+export default function TagBadge({ slug, label }: { slug: string; label: string }) {
   return (
     <Link
       href={`/?tag=${slug}`}
-      className="inline-flex items-center rounded-full border border-border/70 bg-card/60 px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+      className="rounded-md transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>span]:transition-colors [&>span]:hover:border-primary/50 [&>span]:hover:text-primary"
     >
-      {label}
+      <Tag>{label}</Tag>
     </Link>
   );
 }

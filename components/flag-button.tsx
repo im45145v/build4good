@@ -35,7 +35,7 @@ export default function FlagButton({
 
   if (done) {
     return (
-      <span role="status" className="text-xs text-muted-foreground">
+      <span role="status" className="text-xs text-ink-2">
         Reported, thank you
       </span>
     );
@@ -47,9 +47,9 @@ export default function FlagButton({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Report this ${itemType}`}
-        className="inline-flex min-h-8 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+        className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink-2 transition-colors hover:bg-sunken hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <Flag className="size-3" aria-hidden />
+        <Flag className="size-3.5" aria-hidden />
         {compact ? <span className="sr-only">Report</span> : 'Report'}
       </button>
     );
@@ -85,7 +85,7 @@ export default function FlagButton({
         id={`${id}-cat`}
         value={category}
         onChange={(e) => setCategory(e.target.value)}
-        className="h-8 rounded-md border border-border/70 bg-background px-2 text-xs outline-none focus-visible:border-ring"
+        className="h-8 rounded-md border border-input bg-background px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
       >
         {CATEGORIES.map((c) => (
           <option key={c.value} value={c.value}>
@@ -102,20 +102,20 @@ export default function FlagButton({
         maxLength={500}
         onChange={(event) => setReason(event.target.value)}
         placeholder="Details (optional)"
-        className="h-8 w-40 rounded-md border border-border/70 bg-transparent px-2 text-xs outline-none focus-visible:border-ring"
+        className="h-8 w-40 rounded-md border border-input bg-background px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
       />
       <button
         type="button"
         onClick={submit}
         disabled={pending}
-        className="min-h-8 text-xs font-medium text-destructive hover:underline disabled:opacity-50"
+        className="min-h-8 rounded-md px-2 text-xs font-semibold text-destructive hover:bg-danger-soft disabled:opacity-50"
       >
         Send report
       </button>
       <button
         type="button"
         onClick={() => setOpen(false)}
-        className="min-h-8 text-xs text-muted-foreground hover:text-foreground"
+        className="min-h-8 px-1 text-xs text-ink-2 hover:text-foreground"
       >
         Cancel
       </button>

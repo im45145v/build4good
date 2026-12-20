@@ -2,10 +2,11 @@
 
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowUp, Check, PartyPopper } from 'lucide-react';
+import { ArrowUp, PartyPopper } from 'lucide-react';
 import { cn } from 'cn';
 import { toggleUpvote } from '@/lib/actions/projects';
 import { REPO_UPVOTE_THRESHOLD } from '@/lib/constants';
+import { Meter } from '@/components/ui/meter';
 
 type ToggleResult = {
   error?: string;
@@ -16,44 +17,28 @@ type ToggleResult = {
 
 const CONFETTI_COLORS = [
   'var(--primary)',
-  '#f59e0b',
-  '#10b981',
-  '#8b5cf6',
-  '#ec4899',
-  '#3b82f6',
+  'var(--marker)',
+  'hsl(150 60% 45%)',
+  'hsl(330 65% 55%)',
+  'hsl(190 70% 45%)',
+  'hsl(28 80% 55%)',
 ];
 
 const CSS = `
 @keyframes b4g-burst {
   0% { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
-  100% { transform: rotate(var(--a)) translateY(-3.25rem) scale(.4); opacity: 0; }
+  100% { transform: rotate(var(--a)) translateY(-3.5rem) scale(.4); opacity: 0; }
 }
+@keyframes b4g-pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
 .b4g-confetti { animation: b4g-burst 900ms cubic-bezier(.2,.8,.3,1) forwards; }
-@media (prefers-reduced-motion: reduce) { .b4g-confetti { display: none; } }
+.b4g-pop { animation: b4g-pop 380ms cubic-bezier(.2,.8,.3,1); }
+@media (prefers-reduced-motion: reduce) { .b4g-confetti { display: none; } .b4g-pop { animation: none; } }
 `;
 
-function Ring({ value, max }: { value: number; max: number }) {
-  const r = 9;
-  const c = 2 * Math.PI * r;
-  const pct = Math.min(1, value / max);
-  return (
-    <svg viewBox="0 0 24 24" className="size-6 -rotate-90" aria-hidden>
-      <circle cx="12" cy="12" r={r} fill="none" strokeWidth="3" className="stroke-border" />
-      <circle
-        cx="12"
-        cy="12"
-        r={r}
-        fill="none"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeDasharray={c}
-        strokeDashoffset={c * (1 - pct)}
-        className="stroke-primary transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none"
-      />
-    </svg>
-  );
-}
-
+/**
+ * Upvote control. Full size (rail): big serif count, stepped meter toward the repo goal and a
+ * marigold "goal reached" state. Compact (`showProgress={false}`): the mobile action bar.
+ */
 export default function UpvoteButton({
   projectId,
   initialCount,
@@ -125,7 +110,7 @@ export default function UpvoteButton({
   const live = error
     ? error
     : promoted
-      ? 'Reached the upvote goal — this idea now needs a repo!'
+      ? 'Reached the upvote goal. This idea now needs a repo!'
       : `${count} of ${threshold} upvotes${upvoted ? ', you upvoted' : ''}`;
 
   return (
@@ -138,29 +123,52 @@ export default function UpvoteButton({
           aria-pressed={upvoted}
           aria-busy={pending}
           className={cn(
-            'inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-all active:scale-[0.98] motion-reduce:transition-none',
+            'group/up flex w-full items-center gap-3 rounded-xl border text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.985] motion-reduce:transition-none',
+            showProgress ? 'px-3 py-2.5' : 'justify-center px-3 py-2',
             upvoted
-              ? 'border-primary/50 bg-primary/15 text-primary'
-              : 'border-border/70 text-foreground hover:border-primary/40 hover:bg-muted'
+              ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+              : 'border-border bg-card text-foreground shadow-xs hover:-translate-y-px hover:border-primary/50 hover:shadow-sm motion-reduce:hover:translate-y-0'
           )}
         >
-          <ArrowUp className="size-4" />
-          {upvoted ? 'Upvoted' : 'Upvote'}
-          <span className="tabular-nums text-muted-foreground">{count}</span>
+          <span
+            key={String(upvoted)}
+            className={cn(
+              'flex shrink-0 items-center justify-center rounded-lg',
+              showProgress ? 'size-10' : 'size-6',
+              upvoted
+                ? 'bg-primary-foreground/15'
+                : 'bg-primary-soft text-primary-soft-foreground group-hover/up:bg-primary group-hover/up:text-primary-foreground',
+              upvoted && 'b4g-pop'
+            )}
+          >
+            <ArrowUp className={showProgress ? 'size-5' : 'size-4'} aria-hidden strokeWidth={2.4} />
+          </span>
+          {showProgress ? (
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block text-sm font-semibold">{upvoted ? 'You upvoted this' : 'Upvote this idea'}</span>
+              <span className={cn('block text-xs', upvoted ? 'text-primary-foreground/80' : 'text-ink-2')}>
+                {upvoted ? 'Tap to take it back' : 'Say it deserves a team'}
+              </span>
+            </span>
+          ) : (
+            <span className="text-sm font-semibold">{upvoted ? 'Upvoted' : 'Upvote'}</span>
+          )}
+          <span
+            className={cn('font-display font-semibold leading-none t-num', showProgress ? 'text-3xl' : 'text-base')}
+            style={{ fontVariationSettings: '"SOFT" 60, "opsz" 72' }}
+          >
+            {count}
+          </span>
         </button>
         {celebrate > 0 && (
-          <span
-            key={celebrate}
-            aria-hidden
-            className="pointer-events-none absolute left-1/2 top-1/2 size-0"
-          >
-            {Array.from({ length: 14 }).map((_, i) => (
+          <span key={celebrate} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 size-0">
+            {Array.from({ length: 16 }).map((_, i) => (
               <span
                 key={i}
-                className="b4g-confetti absolute left-0 top-0 block h-2 w-1 rounded-sm"
+                className="b4g-confetti absolute left-0 top-0 block h-2.5 w-1 rounded-sm"
                 style={
                   {
-                    '--a': `${(360 / 14) * i}deg`,
+                    '--a': `${(360 / 16) * i}deg`,
                     background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
                     animationDelay: `${(i % 3) * 40}ms`,
                   } as React.CSSProperties
@@ -172,34 +180,30 @@ export default function UpvoteButton({
       </div>
 
       {showProgress && (
-        <div className="mt-4 flex items-center gap-3">
+        <div className="mt-3">
           {reached ? (
-            <span className="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
-              <Check className="size-3.5" />
-            </span>
-          ) : (
-            <Ring value={count} max={threshold} />
-          )}
-          <p className="text-xs text-muted-foreground">
-            {reached ? (
-              <span className="inline-flex items-center gap-1 text-foreground">
-                <PartyPopper className="size-3.5 text-primary" />
-                Goal reached — ready for a repo
+            <div className="flex items-center gap-2.5 rounded-lg border border-marker/60 bg-marker-soft px-3 py-2 text-sm text-foreground">
+              <PartyPopper aria-hidden className="size-4 shrink-0" />
+              <span className="font-semibold leading-snug">
+                Goal reached<span className="font-normal"> · ready for a repo</span>
               </span>
-            ) : (
-              <>
-                {count}/{threshold} upvotes to open a repo
-              </>
-            )}
-          </p>
+            </div>
+          ) : (
+            <>
+              <Meter
+                value={Math.min(count, threshold)}
+                steps={threshold}
+                label={`${count} of ${threshold} upvotes toward a repo`}
+              />
+              <p className="mt-1.5 text-xs text-ink-2">
+                <span className="t-num font-semibold text-foreground">{count}</span> of {threshold} upvotes to open a repo
+              </p>
+            </>
+          )}
         </div>
       )}
 
-      <p
-        role="status"
-        aria-live="polite"
-        className={error ? 'mt-2 text-xs text-destructive' : 'sr-only'}
-      >
+      <p role="status" aria-live="polite" className={error ? 'mt-2 text-xs text-destructive' : 'sr-only'}>
         {live}
       </p>
     </div>

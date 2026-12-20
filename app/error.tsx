@@ -3,9 +3,9 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { RotateCcw } from 'lucide-react';
-import { Logo } from '@/components/logo';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { cn } from 'cn';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Container, PageShell } from '@/components/ui/layout';
 
 export default function Error({
   error,
@@ -19,30 +19,36 @@ export default function Error({
   }, [error]);
 
   return (
-    <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-6 py-16">
-      <div className="flex max-w-md flex-col items-center text-center">
-        <Logo className="size-10 text-primary" />
-        <h1 className="mt-5 font-heading text-2xl font-semibold tracking-tight">
-          Something went wrong
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          An unexpected error occurred. You can try again, or head back home.
-        </p>
-        {error.digest && (
-          <p className="mt-3 rounded-md bg-muted px-2 py-1 font-mono text-xs text-muted-foreground">
-            Error ID: {error.digest}
-          </p>
-        )}
-        <div className="mt-6 flex gap-3">
-          <Button onClick={() => reset()} className="gap-1.5">
-            <RotateCcw className="size-3.5" />
-            Try again
-          </Button>
-          <Link href="/" className={cn(buttonVariants({ variant: 'outline' }))}>
-            Back to home
-          </Link>
-        </div>
-      </div>
-    </main>
+    <PageShell>
+      <Container size="reading" className="grid gap-8">
+        <EmptyState
+          art="error"
+          title="That page tripped over something"
+          description={
+            <>
+              It is on our side, and nothing you typed is lost. Try again, or head somewhere steady.
+              {error.digest && (
+                <span className="mt-3 block t-caption text-ink-3">
+                  Reference <code className="rounded bg-sunken px-1.5 py-0.5 font-mono">{error.digest}</code>. Quote it if you report this.
+                </span>
+              )}
+            </>
+          }
+          action={
+            <>
+              <Button onClick={() => reset()} leadingIcon={<RotateCcw aria-hidden />}>
+                Try again
+              </Button>
+              <Link href="/" className={buttonVariants({ variant: 'outline' })}>
+                Browse ideas
+              </Link>
+              <Link href="/help-wanted" className={buttonVariants({ variant: 'ghost' })}>
+                See open needs
+              </Link>
+            </>
+          }
+        />
+      </Container>
+    </PageShell>
   );
 }

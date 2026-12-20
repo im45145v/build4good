@@ -43,14 +43,14 @@ export default function AccountMenu({
   return (
     <details ref={ref} className="group/menu relative">
       <summary
-        className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border/70 py-1 pl-1 pr-2 text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+        className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border py-1 pl-1 pr-2 text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
         aria-label={`Account menu for ${label}`}
       >
         <Avatar name={label} src={avatarUrl} size={24} />
         <span className="hidden max-w-[9rem] truncate lg:block">{label}</span>
         <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform group-open/menu:rotate-180" />
       </summary>
-      <div className="absolute right-0 mt-2 w-56 rounded-xl border border-border/70 bg-popover p-1 shadow-lg">{children}</div>
+      <div className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-popover p-1 shadow-lg">{children}</div>
     </details>
   );
 }

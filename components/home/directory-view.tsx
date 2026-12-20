@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { HandHelping, Plus } from 'lucide-react';
+import { HandHelping, LayoutGrid, List, Plus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { CURATED_TAGS, type CuratedTag } from '@/lib/tags';
 import { PROJECT_STATUSES, STATUS_LABELS } from '@/lib/constants';
@@ -9,6 +9,12 @@ import SearchBar from '@/components/directory/search-bar';
 import { Chip } from '@/components/directory/chip';
 import Pulse, { type PulseStats } from '@/components/directory/pulse';
 import EmptyState from '@/components/directory/empty-state';
+import LinkSegmented from '@/components/directory/link-segmented';
+import { PageHeader } from '@/components/ui/page-header';
+import { Pagination } from '@/components/ui/pagination';
+import { buttonVariants } from '@/components/ui/button';
+import { StatusPill } from '@/components/ui/chip';
+import { loadLensCoverage } from '@/lib/home/data';
 import { SORTS, directoryHref, type DirectoryState } from '@/components/directory/query';
 
 const PAGE_SIZE = 20;
@@ -22,6 +28,7 @@ export type DirectoryParams = {
   sort?: string;
   help?: string;
   view?: string;
+  layout?: string;
 };
 
 function weekAgoIso() {
@@ -68,7 +75,8 @@ export default async function DirectoryView({ sp }: { sp: DirectoryParams }) {
   const from = (currentPage - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
 
-  const state: DirectoryState = { q: q || undefined, tag, status, sort, help };
+  const layout = sp.layout === 'list' ? 'list' : 'grid';
+  const state: DirectoryState = { q: q || undefined, tag, status, sort, help, layout };
 
   const supabase = await createClient();
 
@@ -155,133 +163,123 @@ export default async function DirectoryView({ sp }: { sp: DirectoryParams }) {
     }
   }
 
-  const idByIndex = (i: number) =>
-    ((projects[i] as unknown as { id?: string }).id ?? '');
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const filtered = Boolean(q || tag || status || help);
+  const coverage = await loadLensCoverage(
+    supabase,
+    projects.map((p) => p.id ?? '')
+  );
+  const activeTagLabel = tag ? tags.find((t) => t.slug === tag)?.label ?? tag : null;
 
   return (
-    <main className="relative overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 -top-40 -z-10 mx-auto h-[28rem] max-w-3xl rounded-full bg-primary/15 blur-[130px]"
-      />
+    <main className="relative overflow-x-clip pb-20">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-80 bg-blueprint opacity-40 mask-fade-b" />
 
-      <section className="mx-auto max-w-6xl px-6 pt-16 pb-8">
-        <p className="text-xs font-medium uppercase tracking-wide text-primary">
-          <Link href="/" className="hover:underline">Home</Link> / All ideas
-        </p>
-        <div className="mt-3 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-2xl">
-            <h1 className="font-heading text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-              Every idea, in one place.
-            </h1>
-            <p className="mt-3 text-muted-foreground">
-              Search, filter and sort. Upvote the ones that matter, and find the
-              ones that need your lens.
-            </p>
-          </div>
-          <Link
-            href="/projects/new"
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/80"
-          >
-            <Plus className="size-4" />
-            Post an idea
-          </Link>
-        </div>
-      </section>
+      <div className="container-content pt-8 sm:pt-12">
+        <PageHeader
+          breadcrumbs={[{ label: 'Home', href: '/' }, { label: 'All ideas' }]}
+          eyebrow="The directory"
+          title={activeTagLabel ? `${activeTagLabel} ideas` : 'Every idea, in one place.'}
+          description="Search, filter and sort. Upvote the ones that matter, and find the ones that need your lens."
+          actions={
+            <Link href="/projects/new" className={buttonVariants({ size: 'lg' })}>
+              <Plus aria-hidden className="size-4" />
+              Post an idea
+            </Link>
+          }
+          meta={<Pulse stats={pulse} />}
+          className="mb-6 sm:mb-6"
+        />
+      </div>
 
-      <Pulse stats={pulse} />
+      <div className="sticky top-16 z-30 border-y border-border bg-background/90 backdrop-blur-xl">
+        <section aria-label="Search and sort" className="container-content flex flex-wrap items-center gap-2.5 py-2.5">
+          <SearchBar state={state} />
+          <LinkSegmented
+            label="Sort"
+            active={sort}
+            items={SORTS.map((s) => ({ key: s.key, label: s.label, href: directoryHref(state, { sort: s.key }) }))}
+            className="max-w-full overflow-x-auto"
+          />
+          <LinkSegmented
+            label="Layout"
+            iconOnly
+            active={layout}
+            items={[
+              { key: 'grid', label: 'Grid view', href: directoryHref(state, { layout: 'grid' }), icon: <LayoutGrid aria-hidden /> },
+              { key: 'list', label: 'List view', href: directoryHref(state, { layout: 'list' }), icon: <List aria-hidden /> },
+            ]}
+          />
+        </section>
+      </div>
 
-      <section aria-label="Search and filters" className="mx-auto flex max-w-6xl flex-col gap-4 px-6 pb-6">
-        <SearchBar state={state} />
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="tablist" aria-label="Sort" className="inline-flex rounded-lg border border-border/70 p-0.5 text-sm">
-            {SORTS.map((s) => (
-              <Link
-                key={s.key}
-                href={directoryHref(state, { sort: s.key })}
-                aria-current={sort === s.key ? 'true' : undefined}
-                className={
-                  'rounded-md px-3 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-ring ' +
-                  (sort === s.key
-                    ? 'bg-primary/15 text-foreground'
-                    : 'text-muted-foreground hover:text-foreground')
-                }
-              >
-                {s.label}
-              </Link>
+      <section aria-label="Filters" className="container-content grid gap-3 pb-2 pt-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <nav aria-label="Filter by status" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [scrollbar-width:none]">
+            <Chip href={directoryHref(state, { status: undefined })} active={!status}>
+              Any status
+            </Chip>
+            {PROJECT_STATUSES.map((s) => (
+              <Chip key={s} href={directoryHref(state, { status: s })} active={status === s}>
+                {STATUS_LABELS[s]}
+              </Chip>
             ))}
-          </div>
-          <Chip href={directoryHref(state, { help: help ? undefined : '1' })} active={Boolean(help)}>
-            <HandHelping aria-hidden="true" className="size-3.5" />
+          </nav>
+          <Chip href={directoryHref(state, { help: help ? undefined : '1' })} active={Boolean(help)} className="sm:ml-auto">
+            <HandHelping aria-hidden="true" />
             Needs a hand
           </Chip>
         </div>
-
-        <nav aria-label="Filter by status" className="flex flex-wrap gap-2">
-          <Chip href={directoryHref(state, { status: undefined })} active={!status}>
-            Any status
-          </Chip>
-          {PROJECT_STATUSES.map((s) => (
-            <Chip key={s} href={directoryHref(state, { status: s })} active={status === s}>
-              {STATUS_LABELS[s]}
-            </Chip>
-          ))}
-        </nav>
-
         <TagFilter tags={tags} active={tag} state={state} />
       </section>
 
-      <section aria-label="Ideas" className="mx-auto max-w-6xl px-6 pb-16">
-        <p className="mb-4 text-sm text-muted-foreground" aria-live="polite">
-          {total} {total === 1 ? 'idea' : 'ideas'}
-          {q ? ` matching “${q}”` : ''}
-          {filtered ? ' with these filters' : ''}
+      <section aria-label="Ideas" className="container-content pt-4">
+        <p className="t-small mb-4 flex flex-wrap items-center gap-x-2 text-ink-2" aria-live="polite">
+          <span className="font-display text-lg font-semibold text-foreground t-num">{total}</span>
+          {total === 1 ? 'idea' : 'ideas'}
+          {q ? <>matching <q className="font-medium text-foreground">{q}</q></> : null}
+          {filtered ? 'with these filters' : ''}
+          {status && <StatusPill status={status} />}
+          {filtered && (
+            <Link href="/?view=all" className="ml-1 font-semibold text-primary underline-offset-4 hover:underline">
+              Clear filters
+            </Link>
+          )}
         </p>
 
         {projects.length === 0 ? (
           <EmptyState filtered={filtered} />
-        ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project, i) => (
+        ) : layout === 'list' ? (
+          <div className="grid gap-2.5 stagger">
+            {projects.map((project) => (
               <ProjectCard
                 key={project.slug}
                 project={project}
-                hot={hotIds.has(idByIndex(i))}
+                variant="row"
+                hot={hotIds.has(project.id ?? '')}
+                lenses={coverage.get(project.id ?? '') ?? []}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 stagger">
+            {projects.map((project) => (
+              <ProjectCard
+                key={project.slug}
+                project={project}
+                hot={hotIds.has(project.id ?? '')}
+                lenses={coverage.get(project.id ?? '') ?? []}
               />
             ))}
           </div>
         )}
 
-        {totalPages > 1 && (
-          <nav aria-label="Pagination" className="mt-10 flex items-center justify-between text-sm">
-            {currentPage > 1 ? (
-              <Link
-                href={directoryHref(state, { page: currentPage - 1 })}
-                className="rounded-lg border border-border/70 px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground"
-              >
-                ← Previous
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span className="text-muted-foreground">
-              Page {currentPage} of {totalPages}
-            </span>
-            {currentPage < totalPages ? (
-              <Link
-                href={directoryHref(state, { page: currentPage + 1 })}
-                className="rounded-lg border border-border/70 px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Next →
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
-        )}
+        <Pagination
+          page={currentPage}
+          totalPages={totalPages}
+          hrefFor={(n) => directoryHref(state, { page: n })}
+          className="mt-12"
+        />
       </section>
     </main>
   );

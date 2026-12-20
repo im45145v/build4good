@@ -24,7 +24,7 @@ export function LensGlyph({
       style={{ ...lensStyle(slug), width: size, height: size }}
       title={d.label}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full border',
+        'relative inline-flex shrink-0 items-center justify-center rounded-full border',
         solid
           ? 'border-transparent bg-[hsl(var(--lens-h)_55%_32%)] text-white dark:bg-[hsl(var(--lens-h)_70%_80%)] dark:text-[hsl(var(--lens-h)_45%_12%)]'
           : 'bg-[hsl(var(--lens-h)_70%_94%)] text-[hsl(var(--lens-h)_55%_32%)] border-[hsl(var(--lens-h)_55%_32%/0.3)] dark:bg-[hsl(var(--lens-h)_40%_18%)] dark:text-[hsl(var(--lens-h)_70%_80%)] dark:border-[hsl(var(--lens-h)_70%_80%/0.3)]',

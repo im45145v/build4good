@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LOG_ACTION_LABELS, logActionLabel } from '@/lib/people/moderation';
 import { ideaHref } from '@/lib/people/links';
-import { Empty, PageHead, When, fieldCls, btnPrimary } from '@/components/admin/ui';
+import { Empty, PageHead, TypePill, When, btnGhost, btnPrimary } from '@/components/admin/ui';
+import { Select } from '@/components/ui/input';
+import { Avatar } from '@/components/brand/avatar';
+import { cn } from 'cn';
 import { requireStaffPage } from '../guard';
 
 export const metadata: Metadata = { title: 'Moderation log — build4good' };
@@ -34,41 +37,65 @@ export default async function AdminLogPage({ searchParams }: { searchParams: Pro
   const next = rows.length > PAGE ? page[page.length - 1].id : null;
 
   return (
-    <div className="py-8">
+    <div>
       <PageHead title="Moderation log">Every moderator and system action, newest first. Entries are append-only.</PageHead>
-      <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
+      <form method="get" className="mb-6 flex flex-wrap items-center gap-2">
         <label htmlFor="action" className="sr-only">Filter by action</label>
-        <select id="action" name="action" defaultValue={action} className={`${fieldCls} h-9`}>
-          <option value="">All actions</option>
-          {Object.entries(LOG_ACTION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        <button type="submit" className={`${btnPrimary} h-9`}>Filter</button>
+        <div className="w-64 max-w-full">
+          <Select id="action" name="action" defaultValue={action} className="h-9">
+            <option value="">All actions</option>
+            {Object.entries(LOG_ACTION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+        </div>
+        <button type="submit" className={btnPrimary}>Filter</button>
+        {action && <Link href="/admin/log" className="text-sm font-semibold text-primary hover:underline">Clear</Link>}
       </form>
       {page.length === 0 ? (
-        <Empty>No log entries yet.</Empty>
+        <Empty title={action ? 'No entries for that action' : 'The log is empty'}>
+          {action ? 'Try another action, or clear the filter.' : 'Moderator and system actions are recorded here as they happen.'}
+        </Empty>
       ) : (
-        <ol className="divide-y divide-border/70 rounded-2xl border border-border/70 bg-card/50">
-          {page.map((r) => (
-            <li key={r.id} className="flex flex-col gap-1 p-4 text-sm">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="font-medium">{logActionLabel(r.action)}</p>
-                <p className="text-xs text-muted-foreground"><When iso={r.created_at} /></p>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                By {r.actor ? (r.actor.name ?? r.actor.handle ?? 'a moderator') : 'the system'}
-                {r.item_type ? ` · ${r.item_type}` : ''}
-                {r.project && <> · <Link href={ideaHref(r.project.slug)} className="text-primary hover:underline">{r.project.title}</Link></>}
-              </p>
-              {r.reason && <p className="text-sm">{r.reason}</p>}
-            </li>
-          ))}
+        <ol className="relative ml-3 grid gap-0 border-l border-border">
+          {page.map((r) => {
+            const tone = actionTone(r.action);
+            const who = r.actor ? (r.actor.name ?? r.actor.handle ?? 'A moderator') : 'The system';
+            return (
+              <li key={r.id} className="relative pb-5 pl-6 last:pb-0">
+                <span
+                  aria-hidden
+                  className={cn(
+                    'absolute -left-[0.4375rem] top-1.5 size-3.5 rounded-full border-2 border-background',
+                    tone === 'danger' ? 'bg-destructive' : tone === 'good' ? 'bg-success' : tone === 'system' ? 'bg-marker' : 'bg-primary'
+                  )}
+                />
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+                  <p className="text-sm font-semibold">{logActionLabel(r.action)}</p>
+                  <p className="t-caption text-ink-3"><When iso={r.created_at} /></p>
+                </div>
+                <p className="t-caption mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ink-3">
+                  {r.actor && <Avatar seed={r.actor.handle ?? who} name={who} size={18} />}
+                  <span>{who}</span>
+                  {r.item_type && <TypePill type={r.item_type} className="!py-0 text-[0.6875rem]" />}
+                  {r.project && <Link href={ideaHref(r.project.slug)} className="font-medium text-primary hover:underline">{r.project.title}</Link>}
+                </p>
+                {r.reason && <p className="mt-1.5 max-w-[70ch] rounded-md bg-sunken px-3 py-2 text-sm text-ink-2">{r.reason}</p>}
+              </li>
+            );
+          })}
         </ol>
       )}
       {next && (
-        <p className="mt-6 text-right text-sm">
-          <Link href={`/admin/log?${new URLSearchParams({ ...(action && { action }), before: String(next) })}`} className="text-primary hover:underline">Older entries</Link>
+        <p className="mt-8 text-right text-sm">
+          <Link href={`/admin/log?${new URLSearchParams({ ...(action && { action }), before: String(next) })}`} className={btnGhost}>Older entries</Link>
         </p>
       )}
     </div>
   );
+}
+
+function actionTone(a: string): 'danger' | 'good' | 'system' | 'neutral' {
+  if (/^(hide|sanction_(mute|suspend)|attestation_(rejected|revoked))/.test(a)) return 'danger';
+  if (/^(unhide|sanction_revoked|attestation_verified)/.test(a)) return 'good';
+  if (/^auto_/.test(a)) return 'system';
+  return 'neutral';
 }

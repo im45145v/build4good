@@ -1,90 +1,64 @@
-import { Check, Pause, Archive } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { cn } from 'cn';
+import { StatusPill } from '@/components/ui/chip';
 import { STATUS_LABELS, type ProjectStatus } from '@/lib/constants';
 
-const TONE: Record<string, string> = {
-  idea: 'border-border/70 text-muted-foreground',
-  'needs-repo': 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  active: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  sponsored: 'border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300',
-  shipped: 'border-primary/50 bg-primary/15 text-primary',
-  paused: 'border-border bg-muted text-muted-foreground',
-  archived: 'border-border bg-muted text-muted-foreground',
-};
-
-export function StatusBadge({ status }: { status: string }) {
-  const label = STATUS_LABELS[status as ProjectStatus] ?? status;
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium',
-        TONE[status] ?? TONE.idea
-      )}
-    >
-      {status === 'paused' && <Pause className="size-3" />}
-      {status === 'archived' && <Archive className="size-3" />}
-      {label}
-    </span>
-  );
+/** Status pill: distinct icon + hue per status (canonical StatusPill). */
+export function StatusBadge({ status, size = 'sm' }: { status: string; size?: 'sm' | 'md' }) {
+  return <StatusPill status={status} size={size} />;
 }
 
-const STEPS: ProjectStatus[] = [
-  'idea',
-  'needs-repo',
-  'active',
-  'sponsored',
-  'shipped',
-];
+const STEPS: ProjectStatus[] = ['idea', 'needs-repo', 'active', 'sponsored', 'shipped'];
 
-export function StatusStepper({ status }: { status: string }) {
+/**
+ * Compact lifecycle rail: five segments on one rule, the current one marked with the marigold
+ * pen. Labels sit under each segment on wider screens; on phones only the current step is named.
+ */
+export function StatusStepper({ status, className }: { status: string; className?: string }) {
   const side = status === 'paused' || status === 'archived';
   const current = STEPS.indexOf(status as ProjectStatus);
 
   return (
-    <nav aria-label="Project lifecycle" className="mt-6">
-      <ol className="flex items-start">
+    <nav aria-label="Project lifecycle" className={className}>
+      <ol className="grid grid-cols-5 gap-1.5">
         {STEPS.map((step, i) => {
           const done = !side && i < current;
           const active = !side && i === current;
           return (
-            <li key={step} className="relative flex flex-1 flex-col items-center text-center">
-              {i > 0 && (
-                <span
-                  aria-hidden
-                  className={cn(
-                    'absolute left-[-50%] top-3 h-0.5 w-full',
-                    !side && i <= current ? 'bg-primary' : 'bg-border'
-                  )}
-                />
-              )}
+            <li key={step} aria-current={active ? 'step' : undefined} className="min-w-0">
               <span
-                aria-current={active ? 'step' : undefined}
+                aria-hidden
                 className={cn(
-                  'relative z-10 flex size-6 items-center justify-center rounded-full border-2 bg-background text-[10px] font-semibold transition-colors',
-                  done && 'border-primary bg-primary text-primary-foreground',
-                  active && 'border-primary text-primary ring-4 ring-primary/20',
-                  !done && !active && 'border-border text-muted-foreground',
-                  side && 'opacity-60'
+                  'relative block h-1.5 rounded-full transition-colors',
+                  done && 'bg-primary',
+                  active && 'bg-primary ring-4 ring-primary/15',
+                  !done && !active && 'bg-foreground/10',
+                  side && 'opacity-50'
                 )}
               >
-                {done ? <Check className="size-3" /> : i + 1}
+                {active && (
+                  <span className="absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-background bg-marker shadow-xs" />
+                )}
               </span>
               <span
                 className={cn(
-                  'mt-1.5 text-[11px] leading-tight sm:text-xs',
-                  active ? 'font-medium text-foreground' : 'text-muted-foreground'
+                  'mt-2 flex items-center gap-1 truncate text-xs leading-tight',
+                  active ? 'font-semibold text-foreground' : 'text-ink-3',
+                  !active && 'max-sm:sr-only'
                 )}
               >
-                {STATUS_LABELS[step]}
+                {done && <Check aria-hidden className="size-3 shrink-0 text-primary" />}
+                <span className="truncate">{STATUS_LABELS[step]}</span>
+                <span className="sr-only">{done ? ' (done)' : active ? ' (current step)' : ''}</span>
               </span>
             </li>
           );
         })}
       </ol>
       {side && (
-        <p className="mt-3 text-xs text-muted-foreground">
-          This project is currently{' '}
-          <span className="font-medium text-foreground">
+        <p className="mt-2 text-xs text-ink-2">
+          This idea is currently{' '}
+          <span className="font-semibold text-foreground">
             {STATUS_LABELS[status as ProjectStatus].toLowerCase()}
           </span>
           .

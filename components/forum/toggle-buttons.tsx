@@ -100,14 +100,14 @@ export default function ToggleButton({
         aria-pressed={on}
         aria-busy={pending}
         className={cn(
-          'inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors motion-reduce:transition-none',
+          'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[0.8125rem] font-semibold shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none',
           on
-            ? 'border-primary/50 bg-primary/10 text-primary'
-            : 'border-border/70 text-foreground hover:border-primary/40 hover:bg-muted',
+            ? 'border-primary/30 bg-primary-soft text-primary-soft-foreground'
+            : 'border-input bg-card text-foreground hover:border-ring/60 hover:bg-raised',
           className
         )}
       >
-        <Icon className="size-4" aria-hidden />
+        <Icon className={cn('size-4', on && 'fill-current/15')} aria-hidden />
         {on ? c.on : c.off}
       </button>
       <span role="status" aria-live="polite" className="sr-only">

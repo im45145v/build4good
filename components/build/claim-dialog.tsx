@@ -5,7 +5,10 @@ import Link from 'next/link';
 import { HandHelping } from 'lucide-react';
 import Modal from '@/components/build/modal';
 import ActionButton from '@/components/build/action-button';
-import { Field, FormMessage, btnGhost, btnOutline, btnPrimary, fieldCls } from '@/components/build/ui';
+import { FormMessage, btnGhost, btnOutline, btnPrimary } from '@/components/build/ui';
+import { Button } from '@/components/ui/button';
+import { Checkbox, Field, Select, Textarea } from '@/components/ui/input';
+import { Segmented } from '@/components/ui/segmented';
 import { offerHelp, withdrawOffer, leaveTeam } from '@/lib/actions/needs';
 import type { ActionState } from '@/lib/build/server-types';
 import { HOURS_OPTIONS, NOTE_MAX, SIZE_META, WINDOWS, needSize, type WindowKey } from '@/lib/build/needs';
@@ -47,7 +50,7 @@ export default function ClaimDialog({
   if (need.myOffer?.status === 'pending') {
     return (
       <>
-        <span className="inline-flex min-h-10 items-center rounded-lg bg-muted px-3 text-sm sm:min-h-9">
+        <span className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-marker/60 bg-marker-soft px-3 text-sm font-medium">
           Offer sent. Waiting for the team.
         </span>
         <ActionButton run={() => withdrawOffer(need.myOffer!.id, projectId)} className={btnGhost}>
@@ -81,41 +84,44 @@ export default function ClaimDialog({
             </button>
           </div>
         ) : (
-          <form action={action} className="space-y-4">
+          <form action={action} className="grid gap-5">
             <input type="hidden" name="need_id" value={need.id} />
-            <div className="rounded-lg bg-muted/60 p-3 text-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">What you would do</p>
-              <p className="mt-1 font-medium">{need.title}</p>
-              {need.description && <p className="mt-1 line-clamp-4 whitespace-pre-line text-muted-foreground">{need.description}</p>}
+            <div className="grid gap-1.5 rounded-xl border border-dashed border-input bg-sunken p-4 text-sm">
+              <p className="t-eyebrow">
+                <span aria-hidden className="size-1.5 rounded-full bg-marker ring-1 ring-marker-foreground/20" />
+                What you would do
+              </p>
+              <p className="font-display text-lg font-semibold leading-snug">{need.title}</p>
+              {need.description && <p className="line-clamp-4 whitespace-pre-line text-ink-2">{need.description}</p>}
             </div>
 
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">How long can you stay with it?</legend>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {(Object.keys(WINDOWS) as WindowKey[]).map((k, i) => (
-                  <label
-                    key={k}
-                    className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
-                  >
-                    <input type="radio" name="window" value={k} defaultChecked={i === 1} className="accent-[var(--primary)]" />
-                    {WINDOWS[k].label}
-                  </label>
-                ))}
-              </div>
+            <fieldset className="grid gap-2">
+              <legend className="mb-1 text-sm font-semibold">How long can you stay with it?</legend>
+              <Segmented
+                label="Time window"
+                name="window"
+                defaultValue="2w"
+                className="w-full [&>label]:flex-1 [&>label]:justify-center"
+                options={(Object.keys(WINDOWS) as WindowKey[]).map((k) => ({ value: k, label: WINDOWS[k].label }))}
+              />
             </fieldset>
 
-            <Field id={`hours-${need.id}`} label="Hours per week">
-              <select id={`hours-${need.id}`} name="hours" defaultValue={need.est_hours_week && HOURS_OPTIONS.includes(need.est_hours_week as 1) ? need.est_hours_week : 2} className={fieldCls}>
+            <Field htmlFor={`hours-${need.id}`} label="Hours per week">
+              <Select id={`hours-${need.id}`} name="hours" defaultValue={need.est_hours_week && HOURS_OPTIONS.includes(need.est_hours_week as 1) ? need.est_hours_week : 2}>
                 {HOURS_OPTIONS.map((h) => (
                   <option key={h} value={h}>
                     {h} {h === 1 ? 'hour' : 'hours'}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
 
-            <Field id={`note-${need.id}`} label="A note for the team (optional)" hint={`${note.length} / ${NOTE_MAX}`}>
-              <textarea
+            <Field
+              htmlFor={`note-${need.id}`}
+              label="A note for the team (optional)"
+              hint={<span className={`t-num ${note.length > NOTE_MAX - 20 ? 'text-warning' : ''}`}>{note.length} / {NOTE_MAX}</span>}
+            >
+              <Textarea
                 id={`note-${need.id}`}
                 name="note"
                 rows={3}
@@ -123,13 +129,15 @@ export default function ClaimDialog({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="What you bring, or one question"
-                className={fieldCls}
               />
             </Field>
 
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" name="gentle" className="size-4 accent-[var(--primary)]" />
-              I am new here, go gentle
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-input bg-card p-3 text-sm has-checked:border-primary/50 has-checked:bg-primary-soft/60">
+              <Checkbox name="gentle" className="mt-0.5" />
+              <span>
+                <span className="block font-semibold">I am new here, go gentle</span>
+                <span className="text-[0.8125rem] text-ink-2">The team will know to be patient and clear with you.</span>
+              </span>
             </label>
 
             <FormMessage error={state.error} />
@@ -137,9 +145,9 @@ export default function ClaimDialog({
               <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
                 Not now
               </button>
-              <button type="submit" disabled={pending} className={btnPrimary}>
+              <Button type="submit" loading={pending} leadingIcon={<HandHelping />}>
                 {pending ? 'Sending…' : 'Send offer'}
-              </button>
+              </Button>
             </div>
           </form>
         )}

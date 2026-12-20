@@ -1,50 +1,28 @@
 import Link from 'next/link';
+import { Avatar as BrandAvatar } from '@/components/brand/avatar';
 import { personHref, personName, type PersonView } from '@/lib/build/types';
 
-export function Avatar({ person, size = 28 }: { person: PersonView | null; size?: number }) {
-  const name = personName(person);
-  const initials = name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-  const style = { width: size, height: size };
-  if (person?.avatar_url) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={person.avatar_url}
-        alt=""
-        width={size}
-        height={size}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        style={style}
-        className="shrink-0 rounded-full bg-muted object-cover"
-      />
-    );
-  }
+/** Generative avatar for a person view (photo layered on top when there is one). */
+export function Avatar({ person, size = 28, lens }: { person: PersonView | null; size?: number; lens?: string | null }) {
   return (
-    <span
-      aria-hidden
-      style={style}
-      className="flex shrink-0 items-center justify-center rounded-full bg-secondary text-[10px] font-semibold text-secondary-foreground"
-    >
-      {initials || '?'}
-    </span>
+    <BrandAvatar
+      seed={person?.id ?? person?.handle ?? 'someone'}
+      name={person ? personName(person) : null}
+      src={person?.avatar_url}
+      lens={lens}
+      size={size}
+    />
   );
 }
 
-export function PersonLink({ person }: { person: PersonView | null }) {
+export function PersonLink({ person, className }: { person: PersonView | null; className?: string }) {
   const href = personHref(person);
   const name = personName(person);
   return href ? (
-    <Link href={href} className="font-medium hover:underline">
+    <Link href={href} className={`font-semibold text-foreground hover:text-primary hover:underline ${className ?? ''}`}>
       {name}
     </Link>
   ) : (
-    <span className="font-medium">{name}</span>
+    <span className={`font-semibold ${className ?? ''}`}>{name}</span>
   );
 }

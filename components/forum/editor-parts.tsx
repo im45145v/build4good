@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { Eye, Pencil, ShieldAlert } from 'lucide-react';
+import { Eye, Lightbulb, Pencil, ShieldAlert } from 'lucide-react';
 import { cn } from 'cn';
 import PostBody from '@/components/forum/post-body';
-import { LensIcon, lensStyle, LENS_CLASSES } from '@/components/forum/lens-badge';
+import { lensStyle } from '@/components/forum/lens-badge';
+import { LensGlyph } from '@/components/brand/lens-motifs';
 import { lensNeedsDisclaimer, lensPrompt, lensStems } from '@/lib/forum/lens';
 import { DISCIPLINES, GENERAL_LENS, getDiscipline } from '@/lib/disciplines';
 import { FORUM_LIMITS } from '@/lib/forum/types';
@@ -44,6 +45,7 @@ export function useDraft(key: string | null) {
   return [value, setValue] as const;
 }
 
+/** "Speaking as": the lens picker, as selectable chips (native radios, so it posts without JS). */
 export function LensSelect({
   value,
   onChange,
@@ -55,42 +57,57 @@ export function LensSelect({
   name?: string;
   describedBy?: string;
 }) {
-  const id = useId();
   const d = getDiscipline(value);
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor={id} className="text-sm font-medium">
-        Speaking as
-      </label>
-      <span
-        style={lensStyle(value)}
-        className={cn('inline-flex items-center gap-1.5 rounded-lg border pl-2', LENS_CLASSES)}
-      >
-        <LensIcon slug={value} className="size-4" />
-        <select
-          id={id}
-          name={name}
-          value={value}
-          aria-describedby={describedBy}
-          onChange={(e) => onChange(e.target.value)}
-          className="min-h-10 cursor-pointer rounded-lg bg-transparent py-1 pr-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {LENS_OPTIONS.map((o) => (
-            <option key={o.slug} value={o.slug} className="bg-background text-foreground">
-              {o.slug === 'general' ? 'General (no lens)' : o.label}
-            </option>
-          ))}
-        </select>
-      </span>
-      <span className="sr-only">Current lens: {d.label}</span>
-    </div>
+    <fieldset aria-describedby={describedBy} className="min-w-0">
+      <legend className="text-sm font-semibold">
+        Speaking as <span className="font-normal text-ink-2">· {d.slug === 'general' ? 'General (no lens)' : d.label}</span>
+      </legend>
+      <div className="relative -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible [scrollbar-width:none]">
+        {LENS_OPTIONS.map((o) => {
+          const on = o.slug === value;
+          return (
+            <label
+              key={o.slug}
+              style={lensStyle(o.slug)}
+              className={cn(
+                'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border pl-1 pr-3 text-[0.8125rem] font-semibold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring motion-reduce:transition-none',
+                on
+                  ? 'border-transparent bg-[hsl(var(--lens-h)_55%_32%)] text-white dark:bg-[hsl(var(--lens-h)_70%_80%)] dark:text-[hsl(var(--lens-h)_45%_12%)]'
+                  : 'border-input bg-card text-foreground/85 hover:border-[hsl(var(--lens-h)_55%_32%/0.5)]'
+              )}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={o.slug}
+                checked={on}
+                onChange={() => onChange(o.slug)}
+                className="sr-only"
+              />
+              <LensGlyph slug={o.slug} size={26} />
+              {o.slug === 'general' ? 'General' : o.short}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 
+/** The per-lens prompt: a tinted callout that tells you what this angle is good for. */
 export function LensPrompt({ lens, id }: { lens: string; id: string }) {
   return (
-    <p id={id} className="text-sm text-muted-foreground">
-      {lensPrompt(lens)}
+    <p
+      id={id}
+      style={lensStyle(lens)}
+      className="flex items-start gap-2.5 rounded-lg border border-dashed border-[hsl(var(--lens-h)_55%_32%/0.4)] bg-[hsl(var(--lens-h)_70%_96%)] px-3 py-2.5 text-sm leading-snug text-foreground/90 dark:border-[hsl(var(--lens-h)_70%_80%/0.35)] dark:bg-[hsl(var(--lens-h)_40%_14%)]"
+    >
+      <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0 text-[hsl(var(--lens-h)_55%_32%)] dark:text-[hsl(var(--lens-h)_70%_80%)]" />
+      <span>
+        <span className="font-semibold">A prompt from this lens. </span>
+        {lensPrompt(lens)}
+      </span>
     </p>
   );
 }
@@ -109,13 +126,13 @@ export function DisclaimerAck({
   const id = useId();
   if (!lensNeedsDisclaimer(lens)) return null;
   return (
-    <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-      <p className="flex items-start gap-2 font-medium">
-        <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+    <div className="rounded-lg border border-warning/35 bg-warning-soft p-3.5 text-sm">
+      <p className="flex items-start gap-2 font-semibold text-warning">
+        <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
         Share as a peer. This is general input, not formal advice.
       </p>
-      <p className="mt-1 text-xs text-muted-foreground">{disclaimer}</p>
-      <label htmlFor={id} className="mt-2 flex min-h-9 items-start gap-2">
+      <p className="mt-1 text-xs leading-relaxed text-foreground/80">{disclaimer}</p>
+      <label htmlFor={id} className="mt-2 flex min-h-9 cursor-pointer items-start gap-2.5">
         <input
           id={id}
           type="checkbox"
@@ -131,7 +148,7 @@ export function DisclaimerAck({
   );
 }
 
-/** Textarea with Write/Preview, sentence-stem chips and a Ctrl/Cmd+Enter shortcut. */
+/** Textarea with Write/Preview, sentence-stem chips, a character counter and a Ctrl/Cmd+Enter shortcut. */
 export function BodyEditor({
   value,
   onChange,
@@ -173,17 +190,17 @@ export function BodyEditor({
 
   const tab = (active: boolean) =>
     cn(
-      'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors',
-      active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
+      'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring',
+      active ? 'bg-card text-foreground shadow-xs ring-1 ring-border' : 'text-ink-2 hover:text-foreground'
     );
 
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-sm font-medium">
+        <label htmlFor={id} className="text-sm font-semibold">
           {label}
         </label>
-        <div className="flex gap-1" role="group" aria-label="Editor mode">
+        <div className="flex gap-0.5 rounded-lg bg-sunken p-0.5 ring-1 ring-border/60" role="group" aria-label="Editor mode">
           <button type="button" aria-pressed={!preview} onClick={() => setPreview(false)} className={tab(!preview)}>
             <Pencil className="size-3.5" aria-hidden /> Write
           </button>
@@ -211,27 +228,28 @@ export function BodyEditor({
             e.currentTarget.form?.requestSubmit();
           }
         }}
-        className="mt-1.5 min-h-28 w-full resize-y rounded-xl border border-border/70 bg-background px-3 py-2 text-[15px] leading-relaxed outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+        className="mt-2 min-h-28 w-full resize-y rounded-lg border border-input bg-background px-3.5 py-3 text-[0.9375rem] leading-relaxed outline-none transition-[border-color,box-shadow] placeholder:text-ink-3 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
       />
       {preview && (
-        <div className="mt-1.5 min-h-28 rounded-xl border border-dashed border-border bg-card/40 px-3 py-2">
+        <div className="mt-2 min-h-28 rounded-lg border border-dashed border-input bg-sunken/60 px-3.5 py-3">
           {value.trim() ? (
             <PostBody text={value} />
           ) : (
-            <p className="text-sm text-muted-foreground">Nothing to preview yet.</p>
+            <p className="text-sm text-ink-2">Nothing to preview yet. Write a few lines and they will show up here.</p>
           )}
         </div>
       )}
 
-      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         {showStems ? (
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sentence starters">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Sentence starters">
+            <span className="text-xs text-ink-2">Start with</span>
             {lensStems(lens).map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => insertStem(s)}
-                className="min-h-8 rounded-full border border-border/70 px-2.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                className="min-h-7 rounded-full border border-dashed border-input bg-card px-2.5 text-xs text-ink-2 transition-colors hover:border-primary/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {s}
               </button>
@@ -241,13 +259,13 @@ export function BodyEditor({
           <span />
         )}
         <span
-          className={cn('text-xs tabular-nums', remaining < 200 ? 'text-destructive' : 'text-muted-foreground')}
+          className={cn('ml-auto text-xs t-num', remaining < 200 ? 'font-semibold text-destructive' : 'text-ink-3')}
           aria-live="off"
         >
           {remaining.toLocaleString('en')} left
         </span>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-1.5 text-xs text-ink-3">
         Supports **bold**, *italic*, `code`, lists and links. Mention people with @handle. Ctrl or Cmd + Enter posts.
       </p>
     </div>

@@ -18,7 +18,7 @@ async function rest(who, method, p, body) {
 const out = [];
 function rec(name, leak, detail) { out.push({ name, leak, detail }); console.log(`${leak ? 'LEAK' : 'ok  '} ${name}${leak ? '  ' + JSON.stringify(detail).slice(0, 220) : ''}`); }
 
-const hiddenP = dbRows(inst, `select id, slug from projects where hidden_at is not null limit 1`)[0];
+const hiddenP = dbRows(inst, `select id, slug from projects order by (hidden_at is null), slug limit 1`)[0];
 const hiddenPost = dbRows(inst, `select id from posts where hidden_at is not null limit 1`)[0];
 for (const who of ['anon', 'member']) {
   let r = await rest(who, 'GET', `users?select=email&limit=3`);
