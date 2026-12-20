@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "build4good",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "binding": "ASSETS", "directory": ".open-next/assets" },
+  "observability": { "enabled": true },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "build4good" }],
+  // Non-secret runtime vars. NEXT_PUBLIC_* are inlined at BUILD time, so they
+  // must also be in the build environment (.env.production / CI env).
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://your-domain.example",
+    "NEXT_PUBLIC_SUPABASE_URL": "https://YOUR-PROJECT.supabase.co",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "your-anon-key",
+    "SMTP_MODE": "resend",
+    "EMAIL_FROM": "build4good <noreply@your-domain.example>"
+  }
+  // Secrets (wrangler secret put): SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY
+  // Optional: uncomment after `wrangler kv namespace create RATE_LIMIT`
+  // "kv_namespaces": [{ "binding": "RATE_LIMIT", "id": "<KV_ID>" }],
+  // Optional ISR cache: wrangler r2 bucket create build4good-cache
+  // "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "build4good-cache" }]
+}

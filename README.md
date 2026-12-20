@@ -119,6 +119,10 @@ Summary: every table has RLS; reads are public except hidden content; writes nee
 
 `npm test` runs unit tests in `tests/` covering the lifecycle matrix, slugify, `safeNext` open-redirect fuzzing, rate limiting, Discord webhook behavior, constants/SQL consistency, an RLS-coverage guard over `supabase/migrations/*.sql`, and the markdown-lite parser. GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, tests and build on Node 22; a manual `workflow_dispatch` job boots the Supabase stack. Dependabot updates npm and Actions weekly.
 
+## Deployment on Cloudflare Workers
+
+The app deploys to Cloudflare Workers via `@opennextjs/cloudflare`. Full guide: [docs/DEPLOY_CLOUDFLARE.md](docs/DEPLOY_CLOUDFLARE.md). Quick start: `npm run preview` (local Workers runtime), `npm run deploy` (needs `wrangler login`). Secrets: `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`; `NEXT_PUBLIC_*` must exist at build time. Optional `RATE_LIMIT` KV binding enables a shared rate limiter.
+
 ## Deployment (Vercel + hosted Supabase + Resend)
 
 1. Create a Supabase project; link and push migrations: `supabase link --project-ref <ref> && supabase db push`. (Do not push `seed.sql` demo data to production.)

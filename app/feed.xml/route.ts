@@ -1,7 +1,8 @@
 import { createPublicClient } from '@/lib/supabase/public';
 import { siteUrl } from '@/lib/site';
 
-export const revalidate = 600;
+// Dynamic on Workers (no ISR cache binding); CDN caching via Cache-Control below.
+export const dynamic = 'force-dynamic';
 
 function esc(value: string): string {
   return value

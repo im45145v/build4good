@@ -1,19 +1,19 @@
 import { NextResponse } from 'next/server';
 import { safeNext } from '@/lib/safe-next';
 import { sendMagicLink } from '@/lib/send-magic-link';
-import { guardMagicLink } from '@/lib/magic-link-guard';
+import { guardMagicLinkAsync } from '@/lib/magic-link-guard';
 
 // Uniform response: never reveals whether the account exists or whether
 // sending failed. Errors are logged server-side only.
 const OK = () => NextResponse.json({ ok: true });
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== 'object') {
     return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
   }
 
-  const guard = guardMagicLink(
+  const guard = await guardMagicLinkAsync(
     { email: body.email, website: body.website },
     request.headers
   );

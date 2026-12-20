@@ -5,7 +5,7 @@ import { Mail } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/safe-next';
 import { sendMagicLink } from '@/lib/send-magic-link';
-import { guardMagicLink } from '@/lib/magic-link-guard';
+import { guardMagicLinkAsync } from '@/lib/magic-link-guard';
 import { Logo } from '@/components/logo';
 import { GitHubIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -54,7 +54,7 @@ async function handleGitHubLogin(formData: FormData) {
 async function handleMagicLink(formData: FormData) {
   'use server';
   const next = safeNext(formData.get('next'));
-  const guard = guardMagicLink(
+  const guard = await guardMagicLinkAsync(
     { email: formData.get('email'), website: formData.get('website') },
     await headers()
   );
