@@ -92,7 +92,7 @@ export default function AboutTab({
         <ActivityTimeline entries={activity} userNames={userNames} />
       </div>
 
-      <div className="flex flex-col gap-4 md:sticky md:top-24 md:self-start">
+      <div className="flex flex-col gap-4 md:sticky md:top-[8.25rem] md:self-start">
         {canManage && <ManagePanel projectId={project.id} status={project.status} />}
         <Card className="p-4">
           {project.existing_repo_url && (

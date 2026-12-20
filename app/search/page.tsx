@@ -295,7 +295,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
           {q && kind !== 'all' && (page > 1 || hasMore) && (
             <Pagination
               page={page}
-              totalPages={hasMore ? page + 1 : page}
+              hasMore={hasMore}
               hrefFor={(n) => searchHref(q, kind, n)}
               className="mt-10"
             />

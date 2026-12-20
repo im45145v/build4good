@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { HandHelping, LayoutGrid, List, Plus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { CURATED_TAGS, type CuratedTag } from '@/lib/tags';
@@ -144,7 +145,20 @@ export default async function DirectoryView({ sp }: { sp: DirectoryParams }) {
         .order('featured', { ascending: false })
         .order('updated_at', { ascending: false });
 
-    const { data, count } = await query.range(from, to);
+    if (currentPage > 1) {
+      // Beyond the last page PostgREST answers 416; learn the total first (only for page > 1) and redirect.
+      const probe = await query.range(0, 0);
+      const lastPage = Math.max(1, Math.ceil((probe.count ?? 0) / PAGE_SIZE));
+      if (currentPage > lastPage) redirect(directoryHref(state, { page: lastPage }));
+    }
+    const { data, count, error } = await query.range(from, to);
+    if (error?.code === 'PGRST103') {
+      // Page beyond the last one (PostgREST 416): re-ask for page 1 only to learn
+      // the total, then send the visitor to the real last page.
+      const first = await query.range(0, PAGE_SIZE - 1);
+      const lastPage = Math.max(1, Math.ceil((first.count ?? 0) / PAGE_SIZE));
+      redirect(directoryHref(state, { page: lastPage }));
+    }
     projects = (data ?? []) as unknown as ProjectCardData[];
     total = count ?? 0;
 

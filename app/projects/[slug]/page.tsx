@@ -286,7 +286,7 @@ export default async function ProjectPage({
 
         <aside
           aria-label="Idea summary"
-          className="hidden lg:sticky lg:bottom-6 lg:block lg:self-start"
+          className="hidden lg:sticky lg:top-[8.25rem] lg:block lg:max-h-[calc(100dvh-9.5rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:-mx-1 lg:px-1 lg:pb-6 lg:[mask-image:linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)]"
         >
           <ProjectRail
             project={project}

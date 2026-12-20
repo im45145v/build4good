@@ -14,6 +14,7 @@ import { LensRing } from '@/components/brand/lens-motifs';
 import { StatusBadge } from '@/components/project/status';
 import LensBadge from '@/components/forum/lens-badge';
 import PostCard, { type PostContext, type PostView } from '@/components/forum/post-card';
+import { getActiveRestriction } from '@/lib/forum/standing';
 import ReplyComposer from '@/components/forum/reply-composer';
 import ThreadControls from '@/components/forum/thread-controls';
 import ToggleButton from '@/components/forum/toggle-buttons';
@@ -95,7 +96,7 @@ export default async function ThreadPage({ params }: { params: Params }) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [postsRes, maps, disclaimer, canManageRes, primary] = await Promise.all([
+  const [postsRes, maps, disclaimer, canManageRes, primary, restriction] = await Promise.all([
     supabase
       .from('posts')
       .select(`${POST_COLUMNS}, author:users!posts_author_id_fkey(${PERSON_SELECT})`)
@@ -109,6 +110,7 @@ export default async function ThreadPage({ params }: { params: Params }) {
       ? supabase.rpc('can_manage_project', { p_project_id: project.id })
       : Promise.resolve({ data: false }),
     user ? getPrimaryLensSlug(supabase, user.id) : Promise.resolve(null),
+    getActiveRestriction(supabase, user?.id),
   ]);
 
   const posts = (postsRes.data ?? []) as unknown as PostRow[];
@@ -202,6 +204,7 @@ export default async function ThreadPage({ params }: { params: Params }) {
     locked: thread.locked && !canManage,
     defaultLens,
     disclaimer: disclaimer?.body ?? FALLBACK_DISCLAIMER,
+    restriction,
   };
 
   const resolved = Boolean(thread.resolved_at);
@@ -313,12 +316,13 @@ export default async function ThreadPage({ params }: { params: Params }) {
                 ) : (
                   <>
                     <Avatar seed={author?.id ?? 'unknown'} name={personName(author)} src={author?.avatar_url} size={24} />
-                    <span>
-                      Started by <span className="font-semibold text-foreground">{personName(author)}</span>
-                      {author?.headline ? ` (${author.headline})` : ''}
+                    <span className="min-w-0">
+                      <span className="text-ink-3">Started by </span>
+                      <span className="font-semibold text-foreground">{personName(author)}</span>
+                      {author?.headline && <span className="hidden text-ink-3 sm:inline">{` (${author.headline})`}</span>}
                     </span>
-                    <span aria-hidden>·</span>
-                    <time dateTime={thread.created_at} suppressHydrationWarning>
+                    <span aria-hidden className="text-ink-3">·</span>
+                    <time className="whitespace-nowrap" dateTime={thread.created_at} suppressHydrationWarning>
                       {relativeTime(thread.created_at)}
                     </time>
                   </>
@@ -400,6 +404,7 @@ export default async function ThreadPage({ params }: { params: Params }) {
                 canAnswer={answerable}
                 locked={ctx.locked}
                 signedIn={Boolean(user)}
+                restriction={restriction}
                 nextPath={nextPath}
               />
             </section>

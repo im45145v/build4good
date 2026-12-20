@@ -34,6 +34,13 @@ for (const who of ['anon', 'member']) {
   for (const t of ['flags', 'flag_queue', 'moderation_log', 'user_sanctions', 'attestation_private', 'notifications', 'ai_runs', 'ai_outputs', 'rate_limits', 'skill_requests', 'tag_requests', 'notification_prefs', 'bookmarks', 'offers', 'project_follows', 'thread_follows']) {
     const rr = await rest(who, 'GET', `${t}?select=*&limit=3`);
     const rows = rr.status === 200 ? (rr.body ?? []) : [];
+    if (t === 'ai_outputs' && rows.length) {
+      // by design (0011): outputs of opted-in (ai_enabled), non-hidden ideas are public; anything else would be a leak
+      const pr = await rest(who, 'GET', `projects?select=id,ai_enabled&id=in.(${[...new Set(rows.map((x) => x.project_id))].join(',')})`);
+      const okIds = new Set((pr.body ?? []).filter((p) => p.ai_enabled).map((p) => p.id));
+      rec(`${who}: ai_outputs only for opted-in visible ideas (${rows.length} rows)`, rows.some((x) => !okIds.has(x.project_id) || x.hidden_at), rows[0]);
+      continue;
+    }
     if (rows.length) rec(`${who}: ${t} readable (${rows.length}+ rows${rr.status === 200 ? '' : ''})`, !['member'].includes(who) || !/offers|bookmarks|notifications|notification_prefs|project_follows|thread_follows|flags|skill_requests|tag_requests|ai_runs|ai_outputs/.test(t) ? true : rows.some((x) => x.user_id && x.user_id !== asha.id), rows[0]);
     else rec(`${who}: ${t} not readable/empty`, false);
   }

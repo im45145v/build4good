@@ -13,7 +13,7 @@ export default function CtaBand() {
         <div aria-hidden className="absolute -right-16 -top-16 size-64 rounded-full bg-primary/25 blur-3xl" />
         <div aria-hidden className="absolute -bottom-20 left-1/3 size-56 rounded-full bg-marker/15 blur-3xl" />
         <div className="relative grid gap-6 sm:max-w-2xl">
-          <LensDots slugs={DISCIPLINES.map((d) => d.slug)} max={16} size={28} />
+          <LensDots slugs={DISCIPLINES.map((d) => d.slug)} max={16} size={28} ring="raised" />
           <h2 className="t-h1">Bring your angle</h2>
           <p className="t-lead text-ink-2">
             You do not need to code. Ten minutes of honest input from your own field can change what gets built.

@@ -68,7 +68,7 @@ export default async function InvitationsPage() {
             art="people"
             title="No pending invitations"
             description="When a maintainer invites you to a team or a role, you will see it here and can say yes or no."
-            action={<Link href="/projects" className="text-sm font-semibold text-primary hover:underline">Find an idea to join</Link>}
+            action={<Link href="/?view=all" className="text-sm font-semibold text-primary hover:underline">Find an idea to join</Link>}
           />
         ) : (
           <ul className="stagger grid gap-4">

@@ -112,7 +112,7 @@ export default function NeedCard({
     >
       <SizeStub
         size={size}
-        className={cn('border-b border-dashed border-input bg-sunken/60 px-4 pb-3 pt-4 sm:border-b-0 sm:border-r', featured ? 'sm:w-32' : 'sm:w-28')}
+        className={cn('border-b border-dashed border-input bg-sunken/60 px-4 pb-3 pt-4 sm:border-b-0 sm:border-r', featured ? 'sm:w-28' : 'sm:w-24')}
       />
 
       <div className={cn('flex min-w-0 flex-1 flex-col gap-3', featured ? 'p-5 pt-5 sm:p-6' : 'p-4 pt-5')}>
@@ -191,20 +191,30 @@ export default function NeedCard({
           )}
         </dl>
 
-        {fits && (
-          <div className={cn('rounded-lg border border-primary/20 bg-primary-soft/70 p-3', !featured && 'py-2')}>
-            <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-primary-soft-foreground">
-              <Sparkles aria-hidden className="size-3.5" />
-              {need.fitsLens && <span>Fits your lens</span>}
-              {need.fitsLens && need.fitsTime && <span aria-hidden>·</span>}
-              {need.fitsTime && <span>Fits your time</span>}
-            </div>
-            {need.why && <p className={cn('mt-1 text-[0.8125rem] text-ink-2', !featured && 'line-clamp-2')}>{need.why}</p>}
-          </div>
+        {fits && !featured && (
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs font-semibold text-primary" title={need.why ?? undefined}>
+            <Sparkles aria-hidden className="size-3.5" />
+            {need.fitsLens && <span>Fits your lens</span>}
+            {need.fitsLens && need.fitsTime && <span aria-hidden className="text-ink-3">+</span>}
+            {need.fitsTime && <span>{need.fitsLens ? 'your time' : 'Fits your time'}</span>}
+          </p>
         )}
 
         {children && <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">{children}</div>}
       </div>
+
+      {featured && fits && (
+        <aside
+          aria-label="Why this fits you"
+          className="flex flex-col justify-center gap-2 border-t border-dashed border-primary/25 bg-primary-soft/60 p-5 sm:p-6 sm:w-56 sm:shrink-0 sm:border-l sm:border-t-0 lg:w-72"
+        >
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-primary-soft-foreground">
+            <Sparkles aria-hidden className="size-4" />
+            {need.fitsLens && need.fitsTime ? 'Fits your lens and your time' : need.fitsLens ? 'Fits your lens' : 'Fits your time'}
+          </p>
+          {need.why && <p className="text-sm leading-relaxed text-ink-2">{need.why}</p>}
+        </aside>
+      )}
     </article>
   );
 }

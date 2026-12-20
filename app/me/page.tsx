@@ -177,7 +177,7 @@ export default async function MePage() {
                 <ul className="grid gap-3">
                   {matches.map((m, i) => (
                     <li key={m.need_id} className={cn('lift relative flex items-center gap-4 rounded-xl border bg-card p-4 shadow-xs focus-within:ring-3 focus-within:ring-ring/35', i === 0 ? 'border-border bg-raised before:absolute before:inset-y-0 before:left-0 before:w-1 before:rounded-l-xl before:bg-marker' : 'border-border')}>
-                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-marker-soft text-marker-foreground"><Sparkles className="size-5" /></span>
+                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-marker-soft text-marker-soft-foreground"><Sparkles className="size-5" /></span>
                       <div className="min-w-0 flex-1">
                         <Link href={needHref(m.project_slug, m.need_id)} className={cn('font-heading text-base font-semibold leading-snug', stretch)}>{m.title}</Link>
                         {m.matched_skills && m.matched_skills.length > 0 && <p className="t-caption mt-0.5">Because you have {listJoin(m.matched_skills.slice(0, 3))}</p>}

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { X } from "lucide-react"
+import { TriangleAlert, X } from "lucide-react"
 import { cn } from "cn"
 
 /**
@@ -16,6 +16,7 @@ function Dialog({
   children,
   footer,
   variant = "dialog",
+  tone = "default",
   className,
 }: {
   open: boolean
@@ -25,6 +26,8 @@ function Dialog({
   children?: React.ReactNode
   footer?: React.ReactNode
   variant?: "dialog" | "sheet"
+  /** "danger" adds a red top edge and icon for destructive confirms. */
+  tone?: "default" | "danger"
   className?: string
 }) {
   const ref = React.useRef<HTMLDialogElement>(null)
@@ -45,15 +48,20 @@ function Dialog({
       aria-labelledby={`${uid}-t`}
       aria-describedby={description ? `${uid}-d` : undefined}
       className={cn(
-        "m-auto w-[min(92vw,34rem)] rounded-2xl border border-border bg-popover p-0 text-popover-foreground shadow-xl backdrop:bg-[oklch(0.2_0.03_60/0.5)] backdrop:backdrop-blur-[2px]",
-        variant === "sheet" && "mr-0 ml-auto mt-0 h-dvh max-h-dvh w-[min(100vw,26rem)] rounded-none rounded-l-2xl max-sm:mb-0 max-sm:mt-auto max-sm:h-auto max-sm:max-h-[85dvh] max-sm:w-full max-sm:rounded-b-none max-sm:rounded-t-2xl",
+        "max-sm:mb-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:rounded-t-2xl m-auto max-h-[min(88dvh,46rem)] w-[min(92vw,34rem)] overflow-hidden rounded-2xl border border-border bg-popover p-0 text-popover-foreground shadow-xl backdrop:bg-[oklch(0.2_0.03_60/0.5)] backdrop:backdrop-blur-[2px]",
+        variant === "sheet" && "mr-0 ml-auto mt-0 h-dvh max-h-dvh w-[min(100vw,26rem)] rounded-none rounded-l-2xl max-sm:mb-0 max-sm:mt-auto max-sm:h-auto max-sm:max-h-[88dvh] max-sm:w-full max-sm:rounded-b-none max-sm:rounded-t-2xl",
         className
       )}
     >
-      <div className="grid max-h-[inherit] gap-4 overflow-y-auto p-5 sm:p-6">
+      <div className={cn("grid max-h-[inherit] gap-4 overflow-y-auto overscroll-contain p-5 pb-safe sm:p-6", tone === "danger" && "border-t-4 border-danger")}>
+        {/* drag-handle affordance: phones only (sheets and dialogs both dock to the bottom there) */}
+        <span aria-hidden className="mx-auto -mb-1 -mt-2 h-1 w-10 rounded-full bg-foreground/20 sm:hidden" />
         <div className="flex items-start justify-between gap-4">
           <div className="grid gap-1">
-            <h2 id={`${uid}-t`} className="t-h3">{title}</h2>
+            <h2 id={`${uid}-t`} className="t-h3 flex items-center gap-2">
+              {tone === "danger" && <TriangleAlert aria-hidden className="size-5 shrink-0 text-danger" />}
+              {title}
+            </h2>
             {description && <p id={`${uid}-d`} className="t-small text-ink-2">{description}</p>}
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="-m-1.5 rounded-md p-1.5 text-ink-2 hover:bg-muted hover:text-foreground">

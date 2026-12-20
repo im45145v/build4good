@@ -8,6 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from 'cn';
 import { createPost, type ForumState } from '@/lib/actions/forum';
 import { POST_KIND_LABELS } from '@/lib/forum/templates';
+import { RESTRICTION_BODY, restrictionTitle, type Restriction } from '@/lib/forum/standing';
 import { postButtonLabel } from '@/lib/forum/lens';
 import {
   BodyEditor,
@@ -34,6 +35,7 @@ export default function ReplyComposer({
   canAnswer,
   locked,
   signedIn,
+  restriction,
   nextPath,
   onDone,
   compact = false,
@@ -45,6 +47,7 @@ export default function ReplyComposer({
   canAnswer: boolean;
   locked: boolean;
   signedIn: boolean;
+  restriction?: Restriction | null;
   nextPath: string;
   onDone?: () => void;
   compact?: boolean;
@@ -98,6 +101,14 @@ export default function ReplyComposer({
           Sign in to reply
         </Link>
       </div>
+    );
+  }
+
+  if (restriction) {
+    return (
+      <Alert kind="warning" title={restrictionTitle(restriction)}>
+        {RESTRICTION_BODY}
+      </Alert>
     );
   }
 

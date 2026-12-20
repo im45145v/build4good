@@ -113,7 +113,7 @@ export default async function NeedsPage({ searchParams }: { searchParams: Params
 
   return (
     <PageShell>
-      <Container size="wide">
+      <Container>
         <PageHeader
           eyebrow="Needs board"
           title="Small asks, real impact"

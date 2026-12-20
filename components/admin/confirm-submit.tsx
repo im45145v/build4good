@@ -56,6 +56,7 @@ export default function ConfirmSubmit({
         onClose={() => setOpen(false)}
         title={title}
         description={description}
+        tone="danger"
         footer={
           <>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>

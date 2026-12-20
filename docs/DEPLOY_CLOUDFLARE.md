@@ -20,6 +20,7 @@ npx wrangler login
 # Edit wrangler.jsonc "vars": NEXT_PUBLIC_SITE_URL, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, EMAIL_FROM
 npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 npx wrangler secret put RESEND_API_KEY
+# Production must run with SMTP_MODE=resend (the "console" mode is refused outside `next dev`; sign-in emails would silently not be sent).
 ```
 `NEXT_PUBLIC_*` values are inlined at **build time**, so also export them (or put them in `.env.production`) wherever you run `npm run deploy`. In CI they come from GitHub repository *variables*.
 
@@ -88,6 +89,7 @@ Free plan note: Cron Triggers are available on the free plan, but five-minute ru
 ## 10. Local verification recipe (verified 2026-12-20)
 ```bash
 # .dev.vars (gitignored): NEXT_PUBLIC_* + SUPABASE_SERVICE_ROLE_KEY=... + SMTP_MODE=console
+#   (console only works for local `next dev`; any production build/Worker needs SMTP_MODE=resend + RESEND_API_KEY, otherwise no email is sent)
 # .env.production for the build: NEXT_PUBLIC_SITE_URL / SUPABASE_URL / ANON_KEY
 npm run cf:build
 npx wrangler dev --local --test-scheduled      # workerd on http://localhost:8787

@@ -66,8 +66,8 @@ More detail in [docs/LOCAL_DEV.md](docs/LOCAL_DEV.md).
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Public anon key (RLS protects data) |
 | `SUPABASE_SERVICE_ROLE_KEY` | yes | Server only; bypasses RLS. Never prefix with `NEXT_PUBLIC_` |
 | `NEXT_PUBLIC_SITE_URL` | prod | Public origin, no trailing slash. Used in emails and OAuth redirects |
-| `SMTP_MODE` | no | `console` (default) or `resend` |
-| `RESEND_API_KEY` | if resend | |
+| `SMTP_MODE` | yes | `resend` (required in production: `NODE_ENV=production` refuses `console` and sends no email) or `console` (local `next dev` only: prints magic links to the terminal) |
+| `RESEND_API_KEY` | if resend | Production needs `SMTP_MODE=resend` + this key |
 | `EMAIL_FROM` | if resend | Verified sender, e.g. `build4good <hello@yourdomain>` |
 | `VERCEL_GIT_COMMIT_SHA` / `GIT_COMMIT_SHA` | no | Shown by `/api/health` |
 

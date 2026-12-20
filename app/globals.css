@@ -46,6 +46,7 @@
   --color-marker: var(--marker);
   --color-marker-foreground: var(--marker-foreground);
   --color-marker-soft: var(--marker-soft);
+  --color-marker-soft-foreground: var(--marker-soft-foreground);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -114,6 +115,7 @@
   --marker: oklch(0.85 0.155 86);
   --marker-foreground: oklch(0.28 0.05 70);
   --marker-soft: oklch(0.945 0.06 90);
+  --marker-soft-foreground: oklch(0.38 0.07 70); /* AA on marker-soft */
 
   --secondary: oklch(0.94 0.02 82);
   --secondary-foreground: oklch(0.28 0.03 60);
@@ -159,6 +161,7 @@
   --marker: oklch(0.84 0.15 88);
   --marker-foreground: oklch(0.24 0.04 70);
   --marker-soft: oklch(0.32 0.06 85);
+  --marker-soft-foreground: oklch(0.9 0.1 88); /* AA on marker-soft */
 
   --secondary: oklch(0.27 0.022 60);
   --secondary-foreground: oklch(0.95 0.015 85);
@@ -432,6 +435,13 @@
   50% { transform: translateY(-4px); }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* Hero lens orbit: the ring turns, each glyph counter-rotates so it stays upright. */
+@keyframes hero-orbit { to { transform: rotate(360deg); } }
+@keyframes hero-orbit-rev { to { transform: rotate(-360deg); } }
+@utility hero-orbit { animation: hero-orbit 160s linear infinite; }
+@utility hero-orbit-counter { animation: hero-orbit-rev 160s linear infinite; }
+/* Bottom sheet affordances for phones. */
+@utility pb-safe { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); }
 @utility reveal {
   animation: reveal-up 560ms var(--ease-out-soft) both;
   animation-delay: calc(var(--i, 0) * 70ms);

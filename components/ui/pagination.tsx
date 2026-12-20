@@ -17,16 +17,40 @@ function pages(page: number, total: number): (number | "gap")[] {
 function Pagination({
   page,
   totalPages,
+  hasMore,
   hrefFor,
   className,
 }: {
   page: number
-  totalPages: number
+  /** Known page count: renders numbered pages. */
+  totalPages?: number
+  /** Unknown total: pass `hasMore` instead and only Previous / Next (with the current page) render. */
+  hasMore?: boolean
   hrefFor: (page: number) => string
   className?: string
 }) {
-  if (totalPages <= 1) return null
   const item = "inline-flex h-9 min-w-9 items-center justify-center rounded-md border px-2 text-sm font-medium t-num transition-colors"
+  if (totalPages === undefined) {
+    if (page <= 1 && !hasMore) return null
+    const btn = "inline-flex h-9 items-center gap-1 rounded-md border border-input bg-card px-3 text-sm font-medium transition-colors hover:bg-muted"
+    const off = "inline-flex h-9 items-center gap-1 rounded-md border border-transparent px-3 text-sm font-medium text-ink-3 opacity-40"
+    return (
+      <nav aria-label="Pagination" className={cn("flex items-center justify-center gap-3", className)}>
+        {page > 1 ? (
+          <Link href={hrefFor(page - 1)} rel="prev" className={btn}><ChevronLeft aria-hidden className="size-4" />Previous</Link>
+        ) : (
+          <span aria-hidden className={off}><ChevronLeft className="size-4" />Previous</span>
+        )}
+        <span aria-current="page" className="t-caption t-num">Page {page}</span>
+        {hasMore ? (
+          <Link href={hrefFor(page + 1)} rel="next" className={btn}>Next<ChevronRight aria-hidden className="size-4" /></Link>
+        ) : (
+          <span aria-hidden className={off}>Next<ChevronRight className="size-4" /></span>
+        )}
+      </nav>
+    )
+  }
+  if (totalPages <= 1) return null
   return (
     <nav aria-label="Pagination" className={cn("flex items-center justify-center gap-1.5", className)}>
       {page > 1 ? (

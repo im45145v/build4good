@@ -116,12 +116,12 @@ export default function ThreadRow({ thread, slug }: { thread: ThreadSummary; slu
             <span className="sr-only">{thread.reply_count === 1 ? 'reply' : 'replies'}</span>
           </span>
           {thread.lenses.length > 0 && (
-            <span className="inline-flex items-center">
+            <span className={cn('inline-flex items-center', people.length > 0 && 'sm:hidden')}>
               <LensDots slugs={thread.lenses} max={4} size={22} />
             </span>
           )}
           {people.length > 0 && (
-            <span className="max-sm:ml-auto">
+            <span className="max-sm:hidden">
               <AvatarStack size={22} max={3} people={people.map((p) => ({ seed: p.id, name: p.name, src: p.avatar_url }))} />
             </span>
           )}

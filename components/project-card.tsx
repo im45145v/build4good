@@ -87,13 +87,16 @@ export default function ProjectCard({
   const href = `/projects/${project.slug}`;
   const isIdea = project.status === 'idea';
 
-  const title = (
+  // No slug = a live preview (idea form): render plain text, never a link to a non-route.
+  const title = project.slug ? (
     <Link
       href={href}
       className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
     >
       {project.title}
     </Link>
+  ) : (
+    <span>{project.title}</span>
   );
 
   if (variant === 'row') {

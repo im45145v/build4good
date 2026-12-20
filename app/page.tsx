@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { RouteSkeleton } from '@/components/ui/route-skeleton';
 import { createClient } from '@/lib/supabase/server';
 import { CURATED_TAGS } from '@/lib/tags';
 import Landing from '@/components/home/landing';
@@ -40,10 +42,9 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
   };
 }
 
-export default async function Home({ searchParams }: { searchParams: SearchParams }) {
-  const sp = await searchParams;
-  if (wantsDirectory(sp)) return <DirectoryView sp={sp} />;
-
+// Landing / For-you are wrapped in Suspense so the skeleton paints while data loads (`/` never 404s).
+// The directory branch is not: its out-of-range-page redirect must be a real 307.
+async function HomeFeed() {
   const db = await createClient();
   const {
     data: { user },
@@ -54,4 +55,14 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
     return <ForYou data={data} />;
   }
   return <Landing data={await loadLanding(db)} />;
+}
+
+export default async function Home({ searchParams }: { searchParams: SearchParams }) {
+  const sp = await searchParams;
+  if (wantsDirectory(sp)) return <DirectoryView sp={sp} />;
+  return (
+    <Suspense fallback={<RouteSkeleton />}>
+      <HomeFeed />
+    </Suspense>
+  );
 }

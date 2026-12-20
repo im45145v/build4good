@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { lensNeedsDisclaimer } from '@/lib/forum/lens';
 import PostBody from '@/components/forum/post-body';
 import ReactionBar, { type ReactionCounts } from '@/components/forum/reaction-bar';
+import type { Restriction } from '@/lib/forum/standing';
 import ReplyComposer from '@/components/forum/reply-composer';
 import FlagButton from '@/components/flag-button';
 import { relativeTime } from '@/components/project/time';
@@ -50,6 +51,7 @@ export type PostContext = {
   locked: boolean;
   defaultLens: string;
   disclaimer: string;
+  restriction?: Restriction | null;
 };
 
 function EditForm({ post, onClose }: { post: PostView; onClose: () => void }) {
@@ -293,6 +295,7 @@ export default function PostCard({
               canAnswer={false}
               locked={ctx.locked}
               signedIn={ctx.signedIn}
+              restriction={ctx.restriction}
               nextPath={ctx.nextPath}
               onDone={() => setReplying(false)}
               compact

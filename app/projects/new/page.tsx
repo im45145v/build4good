@@ -37,7 +37,7 @@ export default async function NewProjectPage() {
 
   return (
     <PageShell>
-      <Container size="wide">
+      <Container>
         <PageHeader
           eyebrow="Post an idea"
           title="Share an idea worth building"

@@ -183,7 +183,8 @@ for (const persona of personas) {
         rec.status = rs.status(); rec.ctype = rs.headers()['content-type']; const body = await rs.body(); rec.bytes = body.length;
         if (rs.status() >= 500) rec.bodySnippet = body.toString().slice(0, 300);
       } else {
-        const rs = await page.goto(inst.app + route.url, { waitUntil: 'networkidle', timeout: 60000 });
+        const rs = await page.goto(inst.app + route.url, { waitUntil: 'load', timeout: 60000 });
+        await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => { rec.idleTimeout = true; }); // e.g. /projects/new: a prefetch of the 404 route /projects never completes
         rec.status = rs?.status(); rec.finalUrl = page.url().replace(inst.app, '');
         rec.title = await page.title();
         const text = await page.locator('body').innerText().catch(() => '');

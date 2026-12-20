@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function Loading() {
   return (
     <PageShell>
-      <Container size="wide" aria-busy="true" aria-label="Loading needs">
+      <Container aria-busy="true" aria-label="Loading needs">
         <div className="mb-8 grid gap-3 border-b border-dashed border-input pb-6">
           <Skeleton className="h-3 w-24" />
           <Skeleton className="h-10 w-80 max-w-full" />

@@ -1,8 +1,8 @@
 import { CardSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { Container, PageShell } from '@/components/ui/layout';
 
-// Route-level fallback: a quiet skeleton of the usual page shape (header, then a grid of cards).
-export default function Loading() {
+// Shared route-level fallback (used by list-style segments via their loading.tsx; detail routes deliberately have none so notFound() can return a real 404): a quiet skeleton of the usual page shape (header, then a grid of cards).
+export function RouteSkeleton() {
   return (
     <PageShell aria-busy="true" aria-live="polite">
       <Container>

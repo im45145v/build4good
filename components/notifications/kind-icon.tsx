@@ -6,9 +6,9 @@ import { cn } from 'cn';
 const ICON: Record<string, { Icon: LucideIcon; tone: string }> = {
   reply: { Icon: Reply, tone: 'bg-primary-soft text-primary-soft-foreground' },
   mention: { Icon: AtSign, tone: 'bg-primary-soft text-primary-soft-foreground' },
-  offer_received: { Icon: HandHeart, tone: 'bg-marker-soft text-marker-foreground' },
+  offer_received: { Icon: HandHeart, tone: 'bg-marker-soft text-marker-soft-foreground' },
   offer_decided: { Icon: BadgeCheck, tone: 'bg-success-soft text-success' },
-  need_match: { Icon: Sparkles, tone: 'bg-marker-soft text-marker-foreground' },
+  need_match: { Icon: Sparkles, tone: 'bg-marker-soft text-marker-soft-foreground' },
   thread_match: { Icon: CircleHelp, tone: 'bg-primary-soft text-primary-soft-foreground' },
   answer_accepted: { Icon: Award, tone: 'bg-success-soft text-success' },
   endorsement: { Icon: MessageCircle, tone: 'bg-success-soft text-success' },

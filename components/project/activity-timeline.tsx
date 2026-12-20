@@ -30,7 +30,7 @@ export default function ActivityTimeline({
                 aria-hidden
                 className={cn(
                   'absolute -left-[38px] top-0 flex size-5 items-center justify-center rounded-full border-2 bg-background',
-                  system ? 'border-marker bg-marker-soft text-marker-foreground' : 'border-primary/50'
+                  system ? 'border-marker bg-marker-soft text-marker-soft-foreground' : 'border-primary/50'
                 )}
               >
                 {system ? (

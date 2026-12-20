@@ -46,7 +46,7 @@ export default function Team({
   if (rows.length === 0 && !canManage) return null;
 
   return (
-    <div className="mt-6 border-t border-dashed border-input pt-4">
+    <div className="not-first:mt-5 not-first:border-t not-first:border-dashed not-first:border-input not-first:pt-4">
       <h3 className="t-h4">Team</h3>
       <ul className="mt-2 space-y-2">
         {rows.map(({ member, label, icon: Icon }) => (

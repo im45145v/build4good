@@ -109,7 +109,7 @@ export async function runActions(inst, N, only) {
     await go(`/projects/${thr.slug}/t/${thr.id}`);
     const before = one(inst, `select count(*)::int c from posts where thread_id='${thr.id}'`).c;
     const form = page.locator('form', { has: page.getByRole('heading', { name: 'Add your lens' }) });
-    await form.getByLabel('Speaking as').selectOption('legal');
+    await form.getByRole('radio', { name: /Legal/ }).check({ force: true });
     await form.locator('textarea').fill('E2E harness reply speaking as legal lens. From a peer perspective, check local food-safety donor rules first.');
     const ack = form.getByLabel(/I understand this is peer input/);
     note('disclaimer checkbox visible: ' + (await ack.count()));
@@ -225,9 +225,10 @@ export async function runActions(inst, N, only) {
     const t = one(inst, `select id, status from tasks where title like 'E2E harness task%'`);
     expectTrue(!!t, `task not created (UI: ${(await alerts()).join(' / ')})`);
     await go(`/projects/accessible-transit-maps?tab=build`);
-    const mv = page.getByRole('button', { name: /E2E harness task/ }).first();
-    note('move buttons found: ' + (await mv.count()));
-    await mv.click(); await settle(1500);
+    const menu = page.locator('summary[aria-label^="Actions for E2E harness task"]').first();
+    note('task action menus found: ' + (await menu.count()));
+    await menu.click();
+    await page.getByRole('menuitem', { name: /^Start/ }).first().click(); await settle(1500);
     const t2 = one(inst, `select status from tasks where title like 'E2E harness task%'`);
     note(`status ${t?.status}->${t2?.status}`);
     expectTrue(t && t2 && t2.status !== t.status, 'task status did not change');
@@ -268,10 +269,10 @@ export async function runActions(inst, N, only) {
     note('url after /welcome/start: ' + page.url().replace(inst.app, ''));
     await page.locator('section[aria-labelledby=q1] button[aria-pressed]', { hasText: 'Design' }).first().click();   // a non-professional lens
     await page.waitForTimeout(500);
-    // skill chips appear after a lens is chosen; they are the small pill buttons after the lens list
-    const chips = page.locator('section[aria-labelledby=q1] button[aria-pressed=false]:not([class*=min-h-14])');
-    note('skill chips: ' + await chips.count());
-    await chips.first().click();
+    // skill chips (small pill buttons) appear under the chosen lens
+    const chip = page.locator('section[aria-labelledby=q1] button[aria-pressed=false]', { hasText: /^UX design$/ }).first();
+    note('skill chip found: ' + await chip.count());
+    await chip.click();
     await page.getByRole('button', { name: /^Next/ }).click(); await page.waitForTimeout(300);
     const a1 = await alerts(); if (a1.length) note('step1 alert: ' + a1.join('|'));
     await page.getByRole('radio').first().click();
@@ -284,8 +285,11 @@ export async function runActions(inst, N, only) {
       expectTrue(false, 'wizard step 3 (handle/headline/topics) is unreachable: clicking Next on step 2 submits the form (button type flips button->submit during the click)');
       await settle(1500);
     } else {
+      note('step 3 reached (handle input present), url still ' + page.url().replace(inst.app, ''));
+      await page.locator('#headline').fill('E2E newbie headline');
       await handle.fill('e2e-newbie');
-      await page.getByRole('button', { name: /Show me my ideas/ }).click(); await settle(2500);
+      await page.getByRole('button', { name: /Finish and see my ideas/ }).click(); await page.waitForURL(/welcome=1/, { timeout: 15000 }).catch(() => {}); await settle(1500);
+      expectTrue(/welcome=1/.test(page.url()), 'did not land on /?welcome=1: ' + page.url());
     }
     const u = one(inst, `select u.onboarding_completed_at is not null done, u.handle, (select count(*)::int from member_skills where user_id=u.id) sk from users u join auth.users a on a.id=u.id where a.email='newbie@build4good.local'`);
     note(JSON.stringify(u) + ' now at ' + page.url().replace(inst.app, '') + ' alerts=' + (await alerts()).join('|'));
@@ -339,7 +343,8 @@ export async function runActions(inst, N, only) {
     if (await btns.count()) {
       await page.locator('input[name=reason]').first().fill('e2e harness hide');
       const h0 = one(inst, `select count(*)::int c from moderation_log`).c;
-      await btns.first().click(); await settle(2000);
+      await btns.first().click();
+      await page.getByRole('button', { name: /^Hide it$/ }).click(); await settle(2000);   // confirmation dialog (ConfirmSubmit)
       const h1 = one(inst, `select count(*)::int c from moderation_log`).c;
       note(`moderation_log ${h0}->${h1} alerts=${(await alerts()).join('|')}`);
       expectTrue(h1 > h0, 'hide-and-close wrote no moderation_log row (first queue item: ' + (await page.locator('main li, main article').first().innerText().catch(() => '?')).slice(0, 80).replace(/\n/g, ' ') + ')');
@@ -381,19 +386,20 @@ export async function runActions(inst, N, only) {
 
   // 17. misc persona checks
   await scenario('muted-user-cannot-post', 'muted', async ({ page, go, settle, expectTrue, note, alerts }) => {
-    await go(`/projects/${thr.slug}/t/${thr.id}`);
-    await page.waitForSelector('textarea', { timeout: 8000 }).catch(() => {});
-    const ta = page.locator('textarea').last();
-    note('composer visible for muted user: ' + (await ta.count()));
-    if (await ta.count()) {
-      await ta.fill('muted user should not be able to post this');
-      await page.getByRole('button', { name: /^Post/ }).last().click(); await settle(2000);
-      const n = one(inst, `select count(*)::int c from posts where body like 'muted user should not%'`).c;
-      const a = await alerts();
-      note(`stored=${n} alerts=${a.join('|')}`);
-      expectTrue(n === 0, 'MUTED user was able to post');
-      expectTrue(a.some((t) => /mute|restrict|paused|cannot take part/i.test(t)), 'muted user sees no mute-specific message (composer is offered, server returns a generic permission error): ' + (a.join(' / ') || 'no message at all'));
-    } else expectTrue(true, '');
+    // pick an unlocked thread now (earlier scenarios lock/hide the seed thread, and a locked notice would win over the mute notice)
+    const mt = one(inst, `select t.id, p.slug from threads t join projects p on p.id=t.project_id where p.hidden_at is null and t.hidden_at is null and t.deleted_at is null and not t.locked order by t.created_at limit 1`);
+    await go(`/projects/${mt.slug}/t/${mt.id}`);
+    await settle(800);
+    const composer = await page.locator('textarea[name=body]').count();
+    const notice = await page.getByText(/Your account is (muted|suspended)/).count();
+    note(`composer textareas=${composer} mute notice=${notice}`);
+    expectTrue(composer === 0, 'muted user is still offered the reply composer');
+    expectTrue(notice >= 1, 'muted user sees no "Your account is muted" notice on the thread');
+    await go(`/projects/${mt.slug}/t/new`);
+    await settle(800);
+    expectTrue((await page.locator('textarea[name=body]').count()) === 0 && (await page.getByText(/Your account is (muted|suspended)/).count()) >= 1, 'new-thread page still offers the form to a muted user');
+    const n = one(inst, `select count(*)::int c from posts where body like 'muted user should not%'`).c;
+    expectTrue(n === 0, 'MUTED user was able to post');
   });
   await scenario('create-project', 'member', async ({ page, go, settle, expectTrue, note, alerts }) => {
     await go('/projects/new');

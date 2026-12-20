@@ -335,9 +335,9 @@ export default function OnboardingWizard({
             </button>
           </div>
           {step < 3 ? (
-            <Button type="button" size="lg" onClick={next} trailingIcon={<ArrowRight />}>Next</Button>
+            <Button key="wizard-next" type="button" size="lg" onClick={next} trailingIcon={<ArrowRight />}>Next</Button>
           ) : (
-            <FinishButton lenses={lenses} />
+            <FinishButton key="wizard-finish" lenses={lenses} />
           )}
         </div>
       </div>

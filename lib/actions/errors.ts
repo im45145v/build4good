@@ -4,6 +4,8 @@
 // SP001/SP002 (spam heuristics) and TL001 (thread locked) by 0006;
 // TR001 (not established yet), IV001 (invitation closed) and WH001 (bad webhook URL) by 0015.
 
+import { RESTRICTED_ACTION_MESSAGE } from '@/lib/forum/standing';
+
 export const RATE_LIMITED_MESSAGE =
   'You are posting fast. Take a breath and try again in a minute.';
 
@@ -23,6 +25,7 @@ export function friendlyError(
 ): string {
   if (!error) return fallback;
   if (isRateLimited(error)) return RATE_LIMITED_MESSAGE;
+  if (error.message === 'participation_restricted') return RESTRICTED_ACTION_MESSAGE;
   switch (error.code) {
     case '23505':
       return 'That already exists.';

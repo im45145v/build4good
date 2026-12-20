@@ -7,6 +7,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cn } from 'cn';
 import { createThread, type ForumState } from '@/lib/actions/forum';
+import { RESTRICTION_BODY, restrictionTitle, type Restriction } from '@/lib/forum/standing';
 import { THREAD_TEMPLATES, templateFor } from '@/lib/forum/templates';
 import { postButtonLabel } from '@/lib/forum/lens';
 import { DISCIPLINES, getDiscipline } from '@/lib/disciplines';
@@ -32,6 +33,7 @@ export default function NewThreadForm({
   defaultLens,
   disclaimer,
   isTeam,
+  restriction,
 }: {
   projectId: string;
   slug: string;
@@ -40,6 +42,7 @@ export default function NewThreadForm({
   defaultLens: string;
   disclaimer: string;
   isTeam: boolean;
+  restriction?: Restriction | null;
 }) {
   const titleId = useId();
   const promptId = useId();
@@ -74,6 +77,14 @@ export default function NewThreadForm({
   function toggleWanted(slugValue: string) {
     setWanted((w) =>
       w.includes(slugValue) ? w.filter((s) => s !== slugValue) : w.length >= 3 ? w : [...w, slugValue]
+    );
+  }
+
+  if (restriction) {
+    return (
+      <Alert kind="warning" title={restrictionTitle(restriction)}>
+        {RESTRICTION_BODY}
+      </Alert>
     );
   }
 

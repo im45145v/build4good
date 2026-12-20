@@ -55,12 +55,23 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   if (needId) {
     const { data: need } = await supabase
       .from('project_needs')
-      .select('title, discipline:disciplines(label), project:projects(slug)')
+      .select('title, project_id, discipline:disciplines(label), project:projects(slug)')
       .eq('id', needId)
       .maybeSingle();
-    const n = need as unknown as { title: string; discipline: { label: string } | null; project: { slug: string } | null } | null;
+    const n = need as unknown as { title: string; project_id: string; discipline: { label: string } | null; project: { slug: string } | null } | null;
     if (n) needContext = { title: n.title, slug: n.project?.slug ?? '', discipline: n.discipline?.label ?? null };
-    const { data: matches, error } = await supabase.rpc('match_people_for_need', { p_need_id: needId, p_limit: 30 });
+    // Only managers may call the RPC; skip it for everyone else instead of logging a 401/403 per visit.
+    let canMatch = false;
+    if (n) {
+      const { data: auth } = await supabase.auth.getUser();
+      if (auth.user) {
+        const { data: ok } = await supabase.rpc('can_manage_project', { p_project_id: n.project_id });
+        canMatch = ok === true;
+      }
+    }
+    const { data: matches, error } = canMatch
+      ? await supabase.rpc('match_people_for_need', { p_need_id: needId, p_limit: 30 })
+      : { data: null, error: { message: 'not_allowed' } };
     if (error) {
       needNotice = 'Only the idea team can see suggestions for a need. Showing everyone instead.';
     } else {

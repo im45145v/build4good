@@ -16,10 +16,10 @@ import type { loadForYou } from '@/lib/home/data';
 
 const KIND: Record<FirstItem['kind'], { Icon: typeof Hammer; tone: string; label: string }> = {
   need: { Icon: Hammer, tone: 'bg-primary-soft text-primary-soft-foreground', label: 'A small ask' },
-  thread: { Icon: MessageSquarePlus, tone: 'bg-marker-soft text-[oklch(0.38_0.07_70)] dark:text-[oklch(0.9_0.1_88)]', label: 'A conversation' },
+  thread: { Icon: MessageSquarePlus, tone: 'bg-marker-soft text-marker-soft-foreground', label: 'A conversation' },
   idea: { Icon: Lightbulb, tone: 'bg-success-soft text-success', label: 'An idea to follow' },
   profile: { Icon: UserRound, tone: 'bg-primary-soft text-primary-soft-foreground', label: 'Your profile' },
-  'post-idea': { Icon: Plus, tone: 'bg-marker-soft text-[oklch(0.38_0.07_70)] dark:text-[oklch(0.9_0.1_88)]', label: 'Start something' },
+  'post-idea': { Icon: Plus, tone: 'bg-marker-soft text-marker-soft-foreground', label: 'Start something' },
   explore: { Icon: Compass, tone: 'bg-success-soft text-success', label: 'Look around' },
 };
 
@@ -36,7 +36,7 @@ export default function ForYou({ data }: { data: Awaited<ReturnType<typeof loadF
     ideas: ranked,
   });
   const name = profile?.name?.split(' ')[0];
-  const top = ranked.slice(0, 9);
+  const top = ranked.slice(0, 11);
   const totalMinutes = first.reduce((n, i) => n + i.minutes, 0);
   const lensesOf = (id: string) => coverage.get(id) ?? [];
 
@@ -132,13 +132,13 @@ export default function ForYou({ data }: { data: Awaited<ReturnType<typeof loadF
             action={<Link href="/projects/new" className={buttonVariants()}>Post an idea</Link>}
           />
         ) : (
-          <div className="grid gap-4 sm:gap-5 lg:grid-cols-3">
+          <div className="grid gap-4 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:grid-flow-row-dense">
             {top.map((i, idx) => {
-              const variant = idx === 0 ? 'feature' : idx <= 2 ? 'compact' : 'default';
+              const variant = idx === 0 ? 'feature' : idx === 1 ? 'compact' : 'default';
               return (
                 <div
                   key={i.id}
-                  className={cn('flex flex-col gap-2', idx === 0 && 'lg:col-span-2 lg:row-span-2')}
+                  className={cn('flex flex-col gap-2', idx === 0 && 'sm:col-span-2')}
                 >
                   <ProjectCard
                     project={{ ...i, project_tags: [], help_needed: [] }}
@@ -147,14 +147,16 @@ export default function ForYou({ data }: { data: Awaited<ReturnType<typeof loadF
                     variant={variant}
                     className="flex-1"
                   />
-                  {(i.reason || i.following) && (
-                    <p className="flex items-start gap-2 px-1 text-[0.8125rem] text-ink-2">
+                  {i.reason || i.following ? (
+                    <p className="flex min-h-10 items-start gap-2 px-1 text-[0.8125rem] text-ink-2">
                       <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-marker ring-1 ring-marker-foreground/20" />
                       <span>
                         {i.following && <strong className="font-semibold text-foreground">You follow this. </strong>}
                         {i.reason}
                       </span>
                     </p>
+                  ) : (
+                    <p aria-hidden className="hidden min-h-10 lg:block" />
                   )}
                 </div>
               );

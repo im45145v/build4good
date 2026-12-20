@@ -37,16 +37,22 @@ export function LensGlyph({
   );
 }
 
+const RING = { card: 'ring-card', raised: 'ring-raised', background: 'ring-background', surface: 'ring-surface' } as const;
+export type LensRingTone = keyof typeof RING;
+
 /** Overlapping stack of lens glyphs: "who has weighed in", compact for rows and cards. */
 export function LensDots({
   slugs,
   max = 5,
   size = 22,
+  ring = 'card',
   className,
 }: {
   slugs: (string | null | undefined)[];
   max?: number;
   size?: number;
+  /** Colour of the separating ring: match the surface the dots sit on (e.g. `raised` in a dark island). */
+  ring?: LensRingTone;
   className?: string;
 }) {
   const all = uniqueKnown(slugs);
@@ -64,7 +70,7 @@ export function LensDots({
           key={s}
           aria-hidden
           style={{ ...lensStyle(s), width: size, height: size, marginLeft: i === 0 ? 0 : -size * 0.3, zIndex: shown.length - i }}
-          className="relative inline-flex items-center justify-center rounded-full bg-[hsl(var(--lens-h)_70%_92%)] text-[hsl(var(--lens-h)_55%_32%)] ring-2 ring-card dark:bg-[hsl(var(--lens-h)_40%_22%)] dark:text-[hsl(var(--lens-h)_70%_82%)]"
+          className={cn('relative inline-flex items-center justify-center rounded-full bg-[hsl(var(--lens-h)_70%_92%)] text-[hsl(var(--lens-h)_55%_32%)] ring-2 dark:bg-[hsl(var(--lens-h)_40%_22%)] dark:text-[hsl(var(--lens-h)_70%_82%)]', RING[ring])}
         >
           <LensIcon slug={s} className="size-[55%]" />
         </span>
@@ -73,7 +79,7 @@ export function LensDots({
         <span
           aria-hidden
           style={{ height: size, minWidth: size, marginLeft: -size * 0.3 }}
-          className="relative inline-flex items-center justify-center rounded-full bg-muted px-1.5 text-[0.65rem] font-semibold text-muted-foreground ring-2 ring-card t-num"
+          className={cn('relative inline-flex items-center justify-center rounded-full bg-muted px-1.5 text-[0.65rem] font-semibold text-muted-foreground ring-2 t-num', RING[ring])}
         >
           +{extra}
         </span>

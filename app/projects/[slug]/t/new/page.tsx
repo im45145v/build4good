@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { PageHeader } from '@/components/ui/page-header';
 import { Container, PageShell } from '@/components/ui/layout';
 import { createClient } from '@/lib/supabase/server';
+import { getActiveRestriction } from '@/lib/forum/standing';
 import NewThreadForm from '@/components/forum/new-thread-form';
 import {
   ALL_LENS_SLUGS,
@@ -49,10 +50,11 @@ export default async function NewThreadPage({
     );
   }
 
-  const [primary, disclaimer, teamRes] = await Promise.all([
+  const [primary, disclaimer, teamRes, restriction] = await Promise.all([
     getPrimaryLensSlug(supabase, user.id),
     getAdviceDisclaimer(supabase),
     supabase.rpc('is_team_member', { p_project_id: project.id }),
+    getActiveRestriction(supabase, user.id),
   ]);
 
   const wantedRaw = Array.isArray(sp.wanted) ? sp.wanted : sp.wanted ? [sp.wanted] : [];
@@ -82,6 +84,7 @@ export default async function NewThreadPage({
           defaultLens={defaultLens}
           disclaimer={disclaimer?.body ?? FALLBACK_DISCLAIMER}
           isTeam={teamRes.data === true}
+          restriction={restriction}
         />
       </div>
       </Container>
