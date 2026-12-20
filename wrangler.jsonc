@@ -19,6 +19,9 @@
     "EMAIL_FROM": "build4good <noreply@your-domain.example>"
   }
   // Secrets (wrangler secret put): SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY
+  // Optional Workers AI binding for AI collaborators (docs/ai/SETUP.md). Absent => AI shows
+  // "unavailable" unless ANTHROPIC_API_KEY or AI_PROVIDER=mock is set. Then run `npm run cf-typegen`.
+  // "ai": { "binding": "AI" },
   // Optional: uncomment after `wrangler kv namespace create RATE_LIMIT`
   // "kv_namespaces": [{ "binding": "RATE_LIMIT", "id": "<KV_ID>" }],
   // Optional ISR cache: wrangler r2 bucket create build4good-cache

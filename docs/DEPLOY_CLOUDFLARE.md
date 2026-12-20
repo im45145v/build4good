@@ -44,8 +44,11 @@ Custom domain: Workers & Pages > build4good > Settings > Domains & Routes > Add 
 `.github/workflows/ci.yml` has `deploy-cloudflare` (push to main) and `preview-cloudflare` (same-repo PRs, `opennextjs-cloudflare upload`, a non-promoted version). Both skip silently unless repository secrets `CLOUDFLARE_API_TOKEN` (Workers edit permission) and `CLOUDFLARE_ACCOUNT_ID` exist. Set repo variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`.
 
 ## 6. Runtime notes
-- Bundle: worker upload is ~2.4 MiB gzip (free limit 3 MiB, paid 10 MiB). Keep an eye on it after adding dependencies; run `npx wrangler deploy --dry-run`.
-- `after()` (Discord notices) works on Workers through OpenNext's `waitUntil` integration.
+- Bundle (measured 2026-12-20): `wrangler deploy --dry-run` reports 11303 KiB raw / **2687 KiB gzip (2.62 MiB)** against a 3 MiB free / 10 MiB paid limit, so headroom on the free plan is only ~0.38 MiB. Biggest contributors (gzip): `next/og` (the two `opengraph-image.tsx` routes) = resvg.wasm 519 KiB + yoga.wasm 28 KiB + Geist font 58 KiB + @vercel/og JS (~536 KiB raw) is roughly 0.7 MiB, i.e. a quarter of the bundle; `supabase-js` is bundled twice (once per Turbopack chunk group: ssr and non-ssr, 217 KiB raw each); the Next runtime (`app-page-turbo` 755 KiB raw, `app-route-turbo` 194 KiB raw) is the rest. Cheapest big win: replace the dynamic OG images with static PNGs in `public/` (about -0.7 MiB gzip). Re-measure after adding dependencies.
+- `after()` and `ctx.waitUntil` were verified in workerd (local): work scheduled with `after()` keeps running (including `fetch`) after the response is sent. Real Workers cap post-response `waitUntil` time (about 30 s), see `docs/ai/SETUP.md` section 6.
+- `getCloudflareContext().env` exposes `vars`, secrets and bindings (verified: KV `RATE_LIMIT` rate-limits across requests; `process.env.*` is also populated). With no `AI` binding, `readConfig().ai` is `null` and the AI feature shows "unavailable" (use `AI_PROVIDER=mock` locally).
+- `NEXT_PUBLIC_*` are inlined into the server and client bundles at build time (verified: the build-time value wins over `wrangler.jsonc` `vars` for app code). Only `lib/cron.ts` reads `NEXT_PUBLIC_SUPABASE_URL` at runtime (from `vars`), so keep the `vars` value identical to the build value. Server secrets (`SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`) are read at request time only; with marker values set in `.dev.vars` during the build, 0 occurrences were found in `.next`, `.open-next/assets` or the server bundle.
+- `opennextjs-cloudflare build` reads `.dev.vars` (prints "Using secrets defined in .dev.vars") to load env for `next build`; it does not bundle them.
 - Security headers come from `next.config.ts` and are applied by the Worker; `public/_headers` only sets immutable caching for `/_next/static/*`.
 - `/api/health` checks Supabase connectivity and works on Workers.
 - Free plan CPU limit is 10 ms/request; Next SSR may exceed it on busy routes. The Workers Paid plan (about $5/month) is recommended for production.
@@ -78,4 +81,17 @@ npx opennextjs-cloudflare build
 npx wrangler dev --test-scheduled           # then: curl "http://localhost:8787/__scheduled?cron=*/5+*+*+*+*"
 npx wrangler deploy --dry-run               # verifies the custom entry still bundles
 ```
+Verified locally in workerd (wrangler 4.176, `wrangler dev --local --test-scheduled`, against a fake Supabase REST server): each cron string calls exactly its RPCs (`POST /rest/v1/rpc/<name>`, body `{}`, `apikey` and `Authorization: Bearer <service role key>`), logs `[cron <expr>] <rpc> ok`, a 500 response logs `failed (500) boom` and the next RPC still runs, an unreachable Supabase logs `failed (0) Network connection lost.`, and an unregistered cron string logs a warning and calls nothing. Not verified: a real Cloudflare Cron Trigger firing in production, and the missing-key path in workerd (covered by `tests/home-cron.test.ts`).
+
 Free plan note: Cron Triggers are available on the free plan, but five-minute runs count towards the daily request budget; the paid plan is recommended anyway (see section 6).
+
+## 10. Local verification recipe (verified 2026-12-20)
+```bash
+# .dev.vars (gitignored): NEXT_PUBLIC_* + SUPABASE_SERVICE_ROLE_KEY=... + SMTP_MODE=console
+# .env.production for the build: NEXT_PUBLIC_SITE_URL / SUPABASE_URL / ANON_KEY
+npm run cf:build
+npx wrangler dev --local --test-scheduled      # workerd on http://localhost:8787
+curl -i localhost:8787/api/health
+curl "localhost:8787/__scheduled?cron=*/5+*+*+*+*"
+```
+Smoke results against an empty fake Supabase: `/ /about /login /needs /people /search?q=x /feed.xml /sitemap.xml /robots.txt /opengraph-image /api/health` return 200 with the security headers from `next.config.ts` (CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy); `/me` and `/admin` redirect 307 to `/login?next=...` (Node `proxy.ts` runs in workerd); `/_next/static/*` gets the immutable `Cache-Control` from `public/_headers`; no "No such module" or unsupported-API errors. Notes: `rsync` is not required, but Turbopack refuses a symlinked `node_modules`, so build in a real checkout. Not verified: the `AI` binding (needs a Cloudflare account; remote-only), real Supabase auth flows, deployed (non-local) behaviour and CPU limits.

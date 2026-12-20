@@ -22,7 +22,7 @@ AI is opt-in per idea (`projects.ai_enabled`) and off until a provider is config
 ```
 
 Then regenerate types: `npx wrangler types --env-interface=CloudflareEnv cloudflare-env.d.ts`.
-For `next dev` with the real binding call `initOpenNextCloudflareForDev()` in `next.config.ts` (remote mode: `"ai": { "binding": "AI", "remote": true }`). Without it, local dev should use `AI_PROVIDER=mock`.
+For `next dev` with the real binding call `initOpenNextCloudflareForDev()` in `next.config.ts` (remote mode: `"ai": { "binding": "AI", "remote": true }`). Without it, local dev should use `AI_PROVIDER=mock`. Verified in workerd: with no `AI` binding `readConfig().ai` is `null` (no throw) and the provider resolves to "unavailable" unless `ANTHROPIC_API_KEY` or `AI_PROVIDER=mock` is set. The `ai` snippet is present (commented) in `wrangler.jsonc`; the binding is always remote, so `wrangler dev --local` cannot exercise it.
 
 ## 3. Environment variables
 

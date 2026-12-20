@@ -12,6 +12,7 @@ export default {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(
       runCron(controller.cron, env as unknown as CronEnv).then((results) => {
+        if (results.length === 0) console.warn(`[cron ${controller.cron}] no jobs registered for this schedule (check lib/cron.ts)`);
         for (const r of results) {
           if (r.ok) console.log(`[cron ${controller.cron}] ${r.rpc} ok`);
           else console.error(`[cron ${controller.cron}] ${r.rpc} failed (${r.status}) ${r.detail ?? ''}`);

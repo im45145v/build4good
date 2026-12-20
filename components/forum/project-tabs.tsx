@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import { cn } from 'cn';
 
-export const TAB_IDS = ['discussion', 'needs', 'team', 'build', 'updates', 'ai', 'about'] as const;
-export type TabId = (typeof TAB_IDS)[number];
+import { TAB_IDS, type TabId } from '@/lib/forum/tabs';
+
+export { TAB_IDS };
+export type { TabId };
 
 const LABELS: Record<TabId, string> = {
   discussion: 'Discussion',
